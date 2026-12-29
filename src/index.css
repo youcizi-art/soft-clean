@@ -1,0 +1,52 @@
+@import "tailwindcss";
+@source not "../src-tauri";
+
+html,
+body,
+#root {
+  height: 100%;
+  font-family: "Microsoft YaHei UI", "PingFang SC", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+  user-select: none;
+}
+
+input,
+textarea {
+  user-select: text;
+}
+
+body {
+  background: linear-gradient(135deg, #f3f7ff 0%, #e9f2ff 45%, #f5f9ff 100%);
+  color: #1e293b;
+  overflow: hidden;
+}
+
+@keyframes shimmer-slide {
+  0% {
+    transform: translateX(-120%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-20deg);
+  }
+}
+
+.animate-shimmer {
+  animation: shimmer-slide 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.55);
+}

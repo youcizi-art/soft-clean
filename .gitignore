@@ -1,0 +1,20 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Dependencies & Build
+node_modules/
+dist/
+dist-ssr/
+
+# Rust / Tauri build artifacts (防止 Tailwind CSS v4 扫描器全盘扫描 target/)
+src-tauri/target/
+src-tauri/gen/
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store

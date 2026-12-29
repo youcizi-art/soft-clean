@@ -1,0 +1,56 @@
+[package]
+name = "roomclear"
+version = "0.1.0"
+description = "基于 Tauri 的 Windows 磁盘清理与连接空间迁移工具"
+authors = ["RoomClear"]
+edition = "2021"
+
+[lib]
+name = "roomclear_lib"
+# NOTE: Windows 桌面端仅需 rlib；保留 staticlib/cdylib 会导致引入 yara-x 后每次链接额外生成 700MB+ 产物并卡死 link.exe
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4"] }
+rayon = "1.10"
+thiserror = "2"
+walkdir = "2"
+winreg = "0.55"
+regex = "1"
+sha2 = "0.10"
+yara-x = "1"
+ureq = "3"
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Ioctl",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_RestartManager",
+    "Win32_System_Registry",
+    "Win32_System_WindowsProgramming",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_System_Com",
+    "Win32_Security",
+] }
+
+[dev-dependencies]
+tempfile = "3"
+
+# NOTE: 第三方依赖（尤其是 yara-x/wasmtime/cranelift）在 dev 下关闭完整 debuginfo，
+# 可将链接产物与 PDB 从 1GB+ 降至几十 MB，大幅加速链接与启动
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = 0
