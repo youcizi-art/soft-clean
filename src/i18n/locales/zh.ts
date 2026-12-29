@@ -2,7 +2,11 @@
  * Chinese (source) locale — Messages type is inferred from this file.
  * Values match the existing RoomClear Chinese UI.
  */
+import { contentZh } from './contentZh'
+
 export const zh = {
+  content: contentZh,
+
   brand: {
     name: '电脑管家',
     product: 'RoomClear',

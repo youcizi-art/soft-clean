@@ -29,7 +29,12 @@ import { CountUp, ShimmerButton } from '../components/MotionPrimitives'
 import { HeroIllustration } from '../components/HeroIllustration'
 import { ScanOverlay } from '../components/RadarScanner'
 import { Drive3DIcon } from '../components/ModuleIcons'
-import { useI18n } from '../i18n'
+import {
+  localizeCleanupCategory,
+  localizeCleanupItem,
+  localizeCleanupStep,
+  useI18n,
+} from '../i18n'
 
 export interface ScopedCleanupScan {
   categories: CleanupCategory[]
@@ -224,6 +229,7 @@ export function CleanupPage({
     const isExternal = cat.action === 'external_only'
     const selectedCount = cat.items.filter((i) => checkedIds.has(`${cat.id}:${i.id}`)).length
     const allChecked = cat.items.length > 0 && selectedCount === cat.items.length
+    const L = localizeCleanupCategory(cat, t)
 
     return (
       <motion.div
@@ -261,7 +267,7 @@ export function CleanupPage({
             onClick={() => cat.items.length > 0 && toggleExpand(cat.id)}
           >
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-semibold text-slate-800 text-sm">{cat.title}</span>
+              <span className="font-semibold text-slate-800 text-sm">{L.title}</span>
               {cat.requiresAdmin && (
                 <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
                   {t('cleanup.needsAdmin')}
@@ -293,7 +299,7 @@ export function CleanupPage({
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-500 truncate mt-0.5">{cat.description}</p>
+            <p className="text-xs text-slate-500 truncate mt-0.5">{L.description}</p>
           </div>
 
           {cat.blocked ? (
@@ -339,10 +345,10 @@ export function CleanupPage({
           )}
         </div>
 
-        {cat.note && (
+        {L.note && (
           <div className="px-11 py-2 border-t border-slate-100 bg-amber-50/60 text-[11px] text-amber-800 flex items-center gap-1.5">
             <Info className="w-3.5 h-3.5 shrink-0" />
-            <span>{cat.note}</span>
+            <span>{L.note}</span>
           </div>
         )}
 
@@ -357,6 +363,7 @@ export function CleanupPage({
             >
               {cat.items.map((item) => {
                 const key = `${cat.id}:${item.id}`
+                const LI = localizeCleanupItem(item, t)
                 return (
                   <div key={key} className="flex items-center gap-3 px-11 py-2.5 text-xs">
                     {!isExternal && (
@@ -368,10 +375,10 @@ export function CleanupPage({
                       />
                     )}
                     <div className="flex-1 min-w-0">
-                      <div className="text-slate-800 font-medium truncate">{item.name}</div>
+                      <div className="text-slate-800 font-medium truncate">{LI.name}</div>
                       <div className="text-slate-400 truncate mt-0.5">{item.paths[0]}</div>
                     </div>
-                    <span className="text-slate-500 shrink-0">{item.detail}</span>
+                    <span className="text-slate-500 shrink-0">{LI.detail}</span>
                     {item.appId && (
                       <button
                         type="button"
@@ -402,7 +409,7 @@ export function CleanupPage({
         <ScanOverlay
           open={scanning}
           foundBytes={scanProgress?.foundBytes ?? 0}
-          stepTitle={scanProgress?.stepTitle || ''}
+          stepTitle={localizeCleanupStep(scanProgress?.stepTitle || '', t)}
           progressPct={scanPct}
         />
 

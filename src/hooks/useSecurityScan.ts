@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+﻿import { useCallback, useEffect, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import type {
@@ -13,7 +13,7 @@ import type {
   ThreatFinding,
   WhitelistEntry,
 } from '../types'
-import { useI18n } from '../i18n'
+import { localizeError, localizeSecurityText, useI18n } from '../i18n'
 
 interface UseSecurityScanOptions {
   onNotify: (msg: string) => void
@@ -48,7 +48,7 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
       setQuarantineRecords(records)
       setWhitelistEntries(whitelist)
     } catch (err) {
-      onNotify(t('toast.security.engineLoadFailed', { error: String(err) }))
+      onNotify(t('toast.security.engineLoadFailed', { error: localizeError(String(err), t) }))
     }
   }, [onNotify, t])
 
@@ -89,7 +89,7 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
           onNotify(t('toast.security.threatsFound', { count: res.findings.length }))
         }
       } catch (err) {
-        onNotify(t('toast.security.scanFailed', { error: String(err) }))
+        onNotify(t('toast.security.scanFailed', { error: localizeError(String(err), t) }))
       } finally {
         setScanning(false)
         setScanProgress(null)
@@ -113,7 +113,7 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
         }),
       )
     } catch (err) {
-      onNotify(t('toast.security.rulesReloadFailed', { error: String(err) }))
+      onNotify(t('toast.security.rulesReloadFailed', { error: localizeError(String(err), t) }))
     }
   }, [onNotify, t])
 
@@ -121,7 +121,7 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
     try {
       await invoke<string>('open_custom_rules_dir')
     } catch (err) {
-      onNotify(t('toast.security.openRulesDirFailed', { error: String(err) }))
+      onNotify(t('toast.security.openRulesDirFailed', { error: localizeError(String(err), t) }))
     }
   }, [onNotify, t])
 
@@ -147,7 +147,7 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
         await refreshSecurityMeta()
         onNotify(t('toast.security.quarantined', { name: finding.fileName }))
       } catch (err) {
-        onNotify(t('toast.security.quarantineFailed', { error: String(err) }))
+        onNotify(t('toast.security.quarantineFailed', { error: localizeError(String(err), t) }))
       } finally {
         setBusyId(null)
       }
@@ -181,7 +181,7 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
         await refreshSecurityMeta()
         onNotify(t('toast.security.trusted', { name: finding.fileName }))
       } catch (err) {
-        onNotify(t('toast.security.trustFailed', { error: String(err) }))
+        onNotify(t('toast.security.trustFailed', { error: localizeError(String(err), t) }))
       } finally {
         setBusyId(null)
       }
@@ -197,7 +197,7 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
         await refreshSecurityMeta()
         onNotify(t('toast.security.whitelistRemoved'))
       } catch (err) {
-        onNotify(t('toast.security.whitelistRemoveFailed', { error: String(err) }))
+        onNotify(t('toast.security.whitelistRemoveFailed', { error: localizeError(String(err), t) }))
       } finally {
         setBusyId(null)
       }
@@ -211,9 +211,9 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
       try {
         const res = await invoke<DefenderCheckResult>('verify_file_with_defender', { path })
         setDefenderResults((prev) => ({ ...prev, [path]: res }))
-        onNotify(t('toast.security.defenderResult', { verdict: res.verdict }))
+        onNotify(t('toast.security.defenderResult', { verdict: localizeSecurityText(res.verdict, t) }))
       } catch (err) {
-        onNotify(t('toast.security.defenderFailed', { error: String(err) }))
+        onNotify(t('toast.security.defenderFailed', { error: localizeError(String(err), t) }))
       } finally {
         setVerifyingPath((cur) => (cur === path ? null : cur))
       }
@@ -243,7 +243,7 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
         )
       }
     } catch (err) {
-      onNotify(t('toast.security.rulesUpdateFailed', { error: String(err) }))
+      onNotify(t('toast.security.rulesUpdateFailed', { error: localizeError(String(err), t) }))
     } finally {
       setUpdatingRules(false)
     }
@@ -256,7 +256,7 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
         await refreshSecurityMeta()
         onNotify(t('toast.security.yaraImported', { count: cnt }))
       } catch (err) {
-        onNotify(t('toast.security.yaraImportFailed', { error: String(err) }))
+        onNotify(t('toast.security.yaraImportFailed', { error: localizeError(String(err), t) }))
       }
     },
     [onNotify, refreshSecurityMeta, t],
@@ -271,9 +271,9 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
           evidence: finding.evidence || null,
         })
         setIntelResults((prev) => ({ ...prev, [finding.id]: res }))
-        onNotify(t('toast.security.intelResult', { verdict: res.verdict }))
+        onNotify(t('toast.security.intelResult', { verdict: localizeSecurityText(res.verdict, t) }))
       } catch (err) {
-        onNotify(t('toast.security.intelFailed', { error: String(err) }))
+        onNotify(t('toast.security.intelFailed', { error: localizeError(String(err), t) }))
       } finally {
         setQueryingIntelId((cur) => (cur === finding.id ? null : cur))
       }
@@ -289,7 +289,7 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
         await refreshSecurityMeta()
         onNotify(t('toast.security.quarantineRestored', { path: restoredPath }))
       } catch (err) {
-        onNotify(t('toast.security.quarantineRestoreFailed', { error: String(err) }))
+        onNotify(t('toast.security.quarantineRestoreFailed', { error: localizeError(String(err), t) }))
       } finally {
         setBusyId(null)
       }
@@ -305,7 +305,7 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
         await refreshSecurityMeta()
         onNotify(t('toast.security.quarantineDeleted'))
       } catch (err) {
-        onNotify(t('toast.security.quarantineDeleteFailed', { error: String(err) }))
+        onNotify(t('toast.security.quarantineDeleteFailed', { error: localizeError(String(err), t) }))
       } finally {
         setBusyId(null)
       }

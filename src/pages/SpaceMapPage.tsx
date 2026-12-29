@@ -20,7 +20,7 @@ import { ShimmerButton } from '../components/MotionPrimitives'
 import { SpaceDonutChart } from '../components/SpaceDonutChart'
 import { Drive3DIcon } from '../components/ModuleIcons'
 import { ScanOverlay } from '../components/RadarScanner'
-import { useI18n } from '../i18n'
+import { localizeRisk, useI18n } from '../i18n'
 
 export interface CachedSpaceScan {
   result: SpaceScanResult
@@ -266,19 +266,24 @@ export function SpaceMapPage({
                                   })}
                                 </span>
                               ) : (
-                                <span
-                                  title={child.riskReason}
-                                  className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full border shrink-0 ${RISK_STYLE[child.riskLevel]}`}
-                                >
-                                  {child.riskLevel === 'forbidden' ? (
-                                    <ShieldAlert className="w-3 h-3" />
-                                  ) : child.riskLevel === 'recommended' ? (
-                                    <CheckCircle2 className="w-3 h-3" />
-                                  ) : (
-                                    <AlertTriangle className="w-3 h-3" />
-                                  )}
-                                  {child.riskBadge}
-                                </span>
+                                (() => {
+                                  const risk = localizeRisk(child.riskBadge, child.riskReason, t)
+                                  return (
+                                    <span
+                                      title={risk.reason}
+                                      className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full border shrink-0 ${RISK_STYLE[child.riskLevel]}`}
+                                    >
+                                      {child.riskLevel === 'forbidden' ? (
+                                        <ShieldAlert className="w-3 h-3" />
+                                      ) : child.riskLevel === 'recommended' ? (
+                                        <CheckCircle2 className="w-3 h-3" />
+                                      ) : (
+                                        <AlertTriangle className="w-3 h-3" />
+                                      )}
+                                      {risk.badge}
+                                    </span>
+                                  )
+                                })()
                               )}
                             </div>
 

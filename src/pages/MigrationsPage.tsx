@@ -22,7 +22,7 @@ import type {
 } from '../types'
 import { formatBytes, formatDateTime } from '../utils/format'
 import { CountUp, ScanBeam, SpotlightCard } from '../components/MotionPrimitives'
-import { useI18n } from '../i18n'
+import { localizeMigrateProgress, useI18n } from '../i18n'
 
 export interface ActiveMigrationOp {
   id: string
@@ -676,10 +676,11 @@ export function MigrationsPage({
                 />
                 <div className="flex items-center justify-between gap-3 text-[11px] text-slate-500">
                   <span className="truncate">
-                    {opProgress?.currentFile ||
-                      (activeOp.action === 'free_space'
+                    {opProgress?.currentFile
+                      ? localizeMigrateProgress(opProgress.currentFile, t)
+                      : activeOp.action === 'free_space'
                         ? t('migrations.opFreeingFile')
-                        : t('migrations.opRestoringFile'))}
+                        : t('migrations.opRestoringFile')}
                   </span>
                   {opProgress && opProgress.totalBytes > 0 && (
                     <span className="shrink-0 tabular-nums font-medium text-slate-700">

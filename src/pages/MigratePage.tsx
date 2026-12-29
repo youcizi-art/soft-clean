@@ -23,7 +23,13 @@ import type {
 import { basename, formatBytes } from '../utils/format'
 import { ScanBeam, ShimmerButton, SpotlightCard } from '../components/MotionPrimitives'
 import { MigrationBridgeStage } from '../components/MigrationBridgeStage'
-import { useI18n } from '../i18n'
+import {
+  localizeError,
+  localizeMigrateProgress,
+  localizePreset,
+  localizeRisk,
+  useI18n,
+} from '../i18n'
 
 interface MigratePageProps {
   drives: DriveSummary[]
@@ -142,12 +148,19 @@ export function MigratePage({
   }
 
   const handlePresetClick = (preset: MigrationPreset) => {
+    const localized = localizePreset(preset, t)
     setSourcePath(preset.path)
-    setLabel(preset.label)
+    setLabel(localized.label)
     setTargetPath(`${nonSystemDrive}RoomClear\\${basename(preset.path)}`)
     setReport(null)
     setErrorMsg(null)
   }
+
+  const localizedClassification = classification
+    ? localizeRisk(classification.badge, classification.reason, t, {
+        label: label || basename(sourcePath),
+      })
+    : null
 
   const handlePrecheck = async () => {
     if (!sourcePath.trim() || !targetPath.trim()) {
@@ -257,7 +270,7 @@ export function MigratePage({
           </div>
         </div>
 
-        {classification && (
+        {classification && localizedClassification && (
           <div
             className={`rounded-xl border px-3.5 py-2.5 text-xs flex items-center gap-2 ${
               classification.level === 'forbidden'
@@ -275,8 +288,8 @@ export function MigratePage({
               <AlertTriangle className="w-4 h-4 shrink-0" />
             )}
             <span>
-              <strong>{classification.badge}：</strong>
-              {classification.reason}
+              <strong>{localizedClassification.badge}：</strong>
+              {localizedClassification.reason}
             </span>
           </div>
         )}
@@ -342,7 +355,7 @@ export function MigratePage({
           {report.blockingReasons.length > 0 && (
             <ul className="space-y-1 text-xs text-rose-700 dark:text-rose-300 list-disc list-inside">
               {report.blockingReasons.map((reason) => (
-                <li key={reason}>{reason}</li>
+                <li key={reason}>{localizeError(reason, t)}</li>
               ))}
             </ul>
           )}
@@ -351,7 +364,7 @@ export function MigratePage({
             <div className="rounded-xl border border-amber-500/30 bg-amber-500/15 p-3 space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-medium text-amber-800 dark:text-amber-200">
                 <AlertTriangle className="w-4 h-4" />
-                <span>{report.warnings.join('；')}</span>
+                <span>{report.warnings.map((w) => localizeError(w, t)).join('；')}</span>
               </div>
               {report.lockedBy.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
@@ -397,7 +410,11 @@ export function MigratePage({
           </div>
           <ScanBeam active progress={pct} />
           <div className="flex justify-between text-[11px] text-cyan-700 dark:text-cyan-300 truncate gap-4">
-            <span className="truncate">{progress.currentFile || t('migrate.verifyingDir')}</span>
+            <span className="truncate">
+              {progress.currentFile
+                ? localizeMigrateProgress(progress.currentFile, t)
+                : t('migrate.verifyingDir')}
+            </span>
             <span className="shrink-0 tabular-nums">
               {formatBytes(progress.copiedBytes)} / {formatBytes(progress.totalBytes)}
             </span>
@@ -439,7 +456,17 @@ export function MigratePage({
                   : 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/15'
               }`}
             >
-              {cat === CATEGORY_ALL ? t('migrate.categoryAll') : cat}
+              {cat === CATEGORY_ALL
+                ? t('migrate.categoryAll')
+                : localizePreset(
+                    {
+                      id: '_',
+                      category: cat,
+                      label: cat,
+                      description: '',
+                    },
+                    t,
+                  ).category}
             </button>
           ))}
         </div>
@@ -447,6 +474,7 @@ export function MigratePage({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[380px] overflow-y-auto pr-1">
           {filteredPresets.map((p) => {
             const disabled = !p.exists || p.isAlreadyMigrated || migrating || p.riskLevel === 'forbidden'
+            const LP = localizePreset(p, t)
             return (
               <SpotlightCard
                 key={p.id}
@@ -469,10 +497,10 @@ export function MigratePage({
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                      {p.label}
+                      {LP.label}
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2">
-                      {p.tip || p.description}
+                      {LP.tip || LP.description}
                     </div>
                   </div>
                   <span
@@ -502,7 +530,7 @@ export function MigratePage({
 
                 {p.exists && !p.isAlreadyMigrated && (
                   <div className="mt-3 pt-2 border-t border-slate-100 dark:border-white/10 flex items-baseline justify-between tabular-nums">
-                    <span className="text-[10px] text-slate-400">{p.category}</span>
+                    <span className="text-[10px] text-slate-400">{LP.category}</span>
                     <span className="text-sm font-extrabold text-slate-900 dark:text-cyan-300">
                       {p.sizeBytes > 0
                         ? formatBytes(p.sizeBytes)

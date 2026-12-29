@@ -1156,7 +1156,7 @@ where
         ));
         categories.push(build_category(
             "cn_apps",
-            "国产高频应用缓存",
+            "高频应用缓存",
             "微信、QQ、钉钉、WPS、剪映等软件的可再生缓存与日志（绝不碰聊天记录与个人文档）。",
             SafetyTier::Safe,
             CleanAction::Delete,
@@ -1168,7 +1168,7 @@ where
         ));
     }
     emit(
-        "正在扫描国产高频应用缓存…",
+        "正在扫描高频应用缓存…",
         categories.last().filter(|c| c.id == "cn_apps").map_or(0, |c| c.total_bytes),
     );
 

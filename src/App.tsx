@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+﻿import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { AnimatePresence, motion } from 'motion/react'
@@ -40,7 +40,7 @@ import {
   MapPin3DIcon,
   Shield3DIcon,
 } from './components/ModuleIcons'
-import { useI18n } from './i18n'
+import { localizeError, useI18n } from './i18n'
 
 export type TabKey = 'cleanup' | 'spacemap' | 'migrate' | 'security'
 
@@ -137,7 +137,7 @@ export default function App() {
       setRecoveryTasks(recoveries)
       void refreshPresetSizes()
     } catch (err) {
-      showToast(t('toast.initFailed', { error: String(err) }))
+      showToast(t('toast.initFailed', { error: localizeError(String(err), t) }))
     }
   }, [refreshPresetSizes, showToast, t])
 
@@ -182,7 +182,7 @@ export default function App() {
       }))
       setLastScanAt(scannedAtDate)
     } catch (err) {
-      showToast(t('toast.scanFailed', { error: String(err) }))
+      showToast(t('toast.scanFailed', { error: localizeError(String(err), t) }))
     } finally {
       setScanningCleanup(false)
       setCleanupProgress(null)
@@ -221,7 +221,7 @@ export default function App() {
         },
       }))
     } catch (err) {
-      showToast(t('toast.cleanFailed', { error: String(err) }))
+      showToast(t('toast.cleanFailed', { error: localizeError(String(err), t) }))
     } finally {
       setCleaning(false)
     }
@@ -231,7 +231,7 @@ export default function App() {
     try {
       await invoke('restart_as_admin')
     } catch (err) {
-      showToast(t('toast.restartAdminFailed', { error: String(err) }))
+      showToast(t('toast.restartAdminFailed', { error: localizeError(String(err), t) }))
     }
   }
 
@@ -245,7 +245,7 @@ export default function App() {
         showToast(t('toast.adminCancelled'))
       }
     } catch (err) {
-      showToast(t('toast.hibernationFailed', { error: String(err) }))
+      showToast(t('toast.hibernationFailed', { error: localizeError(String(err), t) }))
     }
   }
 
@@ -253,7 +253,7 @@ export default function App() {
     try {
       await invoke('open_windows_disk_cleanup')
     } catch (err) {
-      showToast(t('toast.diskCleanupFailed', { error: String(err) }))
+      showToast(t('toast.diskCleanupFailed', { error: localizeError(String(err), t) }))
     }
   }
 
@@ -261,7 +261,7 @@ export default function App() {
     try {
       await invoke('open_steam_uninstall', { appId })
     } catch (err) {
-      showToast(t('toast.steamUninstallFailed', { error: String(err) }))
+      showToast(t('toast.steamUninstallFailed', { error: localizeError(String(err), t) }))
     }
   }
 
@@ -269,7 +269,7 @@ export default function App() {
     try {
       await invoke('reveal_in_explorer', { path })
     } catch (err) {
-      showToast(t('toast.revealFailed', { error: String(err) }))
+      showToast(t('toast.revealFailed', { error: localizeError(String(err), t) }))
     }
   }
 
@@ -277,7 +277,7 @@ export default function App() {
     try {
       await invoke('open_directory', { path })
     } catch (err) {
-      showToast(t('toast.openDirFailed', { error: String(err) }))
+      showToast(t('toast.openDirFailed', { error: localizeError(String(err), t) }))
     }
   }
 
@@ -295,7 +295,7 @@ export default function App() {
         [root]: { result: res, scannedAt },
       }))
     } catch (err) {
-      showToast(t('toast.spaceScanFailed', { error: String(err) }))
+      showToast(t('toast.spaceScanFailed', { error: localizeError(String(err), t) }))
     } finally {
       setScanningSpaceDrive((cur) => (cur === root ? null : cur))
     }
@@ -340,7 +340,7 @@ export default function App() {
           : t('toast.freeSpaceCleaned'),
       )
     } catch (err) {
-      showToast(t('toast.freeSpaceFailed', { error: String(err) }))
+      showToast(t('toast.freeSpaceFailed', { error: localizeError(String(err), t) }))
     } finally {
       setActiveMigrationOp(null)
       setMigrationOpProgress(null)
@@ -355,7 +355,7 @@ export default function App() {
       await loadBaseData()
       showToast(t('toast.restoreSuccess', { label: record.label }))
     } catch (err) {
-      showToast(t('toast.restoreFailed', { error: String(err) }))
+      showToast(t('toast.restoreFailed', { error: localizeError(String(err), t) }))
     } finally {
       setActiveMigrationOp(null)
       setMigrationOpProgress(null)
@@ -377,7 +377,7 @@ export default function App() {
           : t('toast.externalNone'),
       )
     } catch (err) {
-      showToast(t('toast.externalScanFailed', { error: String(err) }))
+      showToast(t('toast.externalScanFailed', { error: localizeError(String(err), t) }))
     } finally {
       setScanningExternal(false)
     }
@@ -396,7 +396,7 @@ export default function App() {
       await loadBaseData()
       showToast(t('toast.adoptSuccess', { label: entry.label }))
     } catch (err) {
-      showToast(t('toast.adoptFailed', { error: String(err) }))
+      showToast(t('toast.adoptFailed', { error: localizeError(String(err), t) }))
     } finally {
       setAdoptingPath(null)
     }
@@ -408,7 +408,7 @@ export default function App() {
       await loadBaseData()
       showToast(action === 'rollback' ? t('toast.recoverRollback') : t('toast.recoverFinish'))
     } catch (err) {
-      showToast(t('toast.recoverFailed', { error: String(err) }))
+      showToast(t('toast.recoverFailed', { error: localizeError(String(err), t) }))
     }
   }
 

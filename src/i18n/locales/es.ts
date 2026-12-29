@@ -1,6 +1,9 @@
 import type { Messages } from './zh'
+import { contentEs } from './contentEs'
 
 export const es: Messages = {
+  content: contentEs,
+
   brand: {
     name: 'Gestor del PC',
     product: 'RoomClear',

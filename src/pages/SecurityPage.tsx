@@ -42,7 +42,12 @@ import { formatBytes } from '../utils/format'
 import { ShimmerButton } from '../components/MotionPrimitives'
 import { ScanOverlay } from '../components/RadarScanner'
 import { Shield3DIcon } from '../components/ModuleIcons'
-import { useI18n } from '../i18n'
+import {
+  localizeFinding,
+  localizeSecurityStage,
+  localizeSecurityText,
+  useI18n,
+} from '../i18n'
 
 interface SecurityPageProps {
   engineInfo: SecurityEngineInfo | null
@@ -223,6 +228,7 @@ export function SecurityPage({
     const isVerifying = verifyingPath === finding.filePath
     const intelRes = intelResults[finding.id]
     const isQueryingIntel = queryingIntelId === finding.id
+    const LF = localizeFinding(finding, t)
 
     return (
       <div
@@ -257,16 +263,16 @@ export function SecurityPage({
               ) : (
                 <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
               )}
-              {finding.ruleName}
+              {LF.ruleName}
             </div>
             <div className="text-[11px] font-mono text-slate-400 truncate">{finding.filePath}</div>
           </div>
         </div>
 
-        <p className="text-xs text-slate-600 leading-relaxed">{finding.summary}</p>
+        <p className="text-xs text-slate-600 leading-relaxed">{LF.summary}</p>
         {finding.evidence && (
           <pre className="text-[11px] font-mono bg-slate-50 rounded-xl p-2.5 overflow-x-auto text-slate-600">
-            {finding.evidence}
+            {localizeSecurityText(finding.evidence, t)}
           </pre>
         )}
 
@@ -324,7 +330,8 @@ export function SecurityPage({
 
         {defenderRes && (
           <div className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">
-            <strong>{defenderRes.verdict}</strong>：{defenderRes.detail}
+            <strong>{localizeSecurityText(defenderRes.verdict, t)}</strong>：
+            {localizeSecurityText(defenderRes.detail, t)}
           </div>
         )}
 
@@ -336,14 +343,16 @@ export function SecurityPage({
                 : 'bg-violet-50/70 text-violet-900 border border-violet-100'
             }`}
           >
-            <div className="font-semibold">{intelRes.verdict}</div>
-            <div className="text-[11px] opacity-85 mt-0.5">{intelRes.detail}</div>
+            <div className="font-semibold">{localizeSecurityText(intelRes.verdict, t)}</div>
+            <div className="text-[11px] opacity-85 mt-0.5">
+              {localizeSecurityText(intelRes.detail, t)}
+            </div>
           </div>
         )}
 
         <div className="text-xs text-emerald-700 flex items-center gap-1.5">
           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-          <span>{t('security.recommendation', { text: finding.recommendation })}</span>
+          <span>{t('security.recommendation', { text: LF.recommendation })}</span>
         </div>
       </div>
     )
@@ -386,7 +395,9 @@ export function SecurityPage({
                       <span className="text-[11px] text-slate-400">{formatBytes(rec.sizeBytes)}</span>
                     </div>
                     <div className="text-xs text-slate-500">
-                      {t('security.reason', { reason: rec.reason })}
+                      {t('security.reason', {
+                        reason: localizeSecurityText(rec.reason, t),
+                      })}
                     </div>
                     <div className="text-[11px] font-mono text-slate-400 truncate">
                       {t('security.originalPath', { path: rec.originalPath })}
@@ -521,7 +532,11 @@ export function SecurityPage({
         <ScanOverlay
           open={scanning}
           foundBytes={scanProgress?.scannedFiles ?? 0}
-          stepTitle={scanProgress?.stage || t('security.initEngine')}
+          stepTitle={
+            scanProgress?.stage
+              ? localizeSecurityStage(scanProgress.stage, t)
+              : t('security.initEngine')
+          }
           progressPct={scanPct}
           title={t('security.scanningTitle')}
           valueHint={t('security.scannedHint')}
@@ -544,10 +559,12 @@ export function SecurityPage({
             </h1>
             <p className="text-[11px] text-slate-500 mt-0.5 truncate">
               {scanning
-                ? scanProgress?.stage || t('security.dualEngine')
+                ? scanProgress?.stage
+                  ? localizeSecurityStage(scanProgress.stage, t)
+                  : t('security.dualEngine')
                 : report
                   ? t('security.scannedItems', {
-                      target: report.targetLabel,
+                      target: localizeSecurityText(report.targetLabel, t),
                       count: report.scannedFiles,
                     })
                   : t('security.noResult')}
