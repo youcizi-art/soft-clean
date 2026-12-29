@@ -42,6 +42,7 @@ import { formatBytes } from '../utils/format'
 import { ShimmerButton } from '../components/MotionPrimitives'
 import { ScanOverlay } from '../components/RadarScanner'
 import { Shield3DIcon } from '../components/ModuleIcons'
+import { useI18n } from '../i18n'
 
 interface SecurityPageProps {
   engineInfo: SecurityEngineInfo | null
@@ -75,30 +76,6 @@ interface SecurityPageProps {
 type View = 'home' | 'result' | 'quarantine' | 'whitelist'
 type ResultTab = 'findings' | 'advisories' | 'assets'
 
-const SEVERITY_META: Record<ThreatSeverity, { label: string; cls: string }> = {
-  critical: { label: '严重', cls: 'bg-rose-500/15 text-rose-700 border-rose-500/30' },
-  high: { label: '高危', cls: 'bg-orange-500/15 text-orange-700 border-orange-500/30' },
-  medium: { label: '中危', cls: 'bg-amber-500/15 text-amber-700 border-amber-500/30' },
-  low: { label: '提示', cls: 'bg-sky-500/15 text-sky-700 border-sky-500/30' },
-}
-
-const CATEGORY_LABELS: Record<ThreatCategory, string> = {
-  prompt_injection: '提示词注入',
-  unicode_steganography: 'Unicode 隐写',
-  mcp_supply_chain: 'MCP 供应链',
-  credential_exfiltration: '凭证外泄',
-  ai_worm_persistence: 'AI 蠕虫持久化',
-  malware_signature: '病毒木马特征',
-}
-
-const ASSET_KIND_LABELS: Record<AiAssetKind, string> = {
-  agent_config: 'Agent 配置',
-  mcp_config: 'MCP 配置',
-  skill_file: 'Skill 文件',
-  rule_file: '规则/提示词',
-  hook_or_script: '脚本/Hook',
-}
-
 /**
  * 安全扫描：首页模块入口 + 体检结果子页（对齐空间清理交互）
  */
@@ -130,10 +107,56 @@ export function SecurityPage({
   onDeleteQuarantine,
   onRevealFile,
 }: SecurityPageProps) {
+  const { t } = useI18n()
   const [view, setView] = useState<View>('home')
   const [resultTab, setResultTab] = useState<ResultTab>('findings')
   const [customPath, setCustomPath] = useState('')
   const [severityFilter, setSeverityFilter] = useState<ThreatSeverity | 'all'>('all')
+
+  const severityMeta = useMemo(
+    (): Record<ThreatSeverity, { label: string; cls: string }> => ({
+      critical: {
+        label: t('security.severityCritical'),
+        cls: 'bg-rose-500/15 text-rose-700 border-rose-500/30',
+      },
+      high: {
+        label: t('security.severityHigh'),
+        cls: 'bg-orange-500/15 text-orange-700 border-orange-500/30',
+      },
+      medium: {
+        label: t('security.severityMedium'),
+        cls: 'bg-amber-500/15 text-amber-700 border-amber-500/30',
+      },
+      low: {
+        label: t('security.severityLow'),
+        cls: 'bg-sky-500/15 text-sky-700 border-sky-500/30',
+      },
+    }),
+    [t],
+  )
+
+  const categoryLabels = useMemo(
+    (): Record<ThreatCategory, string> => ({
+      prompt_injection: t('security.catPromptInjection'),
+      unicode_steganography: t('security.catUnicodeStego'),
+      mcp_supply_chain: t('security.catMcpSupply'),
+      credential_exfiltration: t('security.catCredential'),
+      ai_worm_persistence: t('security.catAiWorm'),
+      malware_signature: t('security.catMalware'),
+    }),
+    [t],
+  )
+
+  const assetKindLabels = useMemo(
+    (): Record<AiAssetKind, string> => ({
+      agent_config: t('security.assetAgent'),
+      mcp_config: t('security.assetMcp'),
+      skill_file: t('security.assetSkill'),
+      rule_file: t('security.assetRule'),
+      hook_or_script: t('security.assetHook'),
+    }),
+    [t],
+  )
 
   useEffect(() => {
     if (scanning) setView('result')
@@ -157,7 +180,11 @@ export function SecurityPage({
   }
 
   const handlePickDirectory = async () => {
-    const selected = await open({ directory: true, multiple: false, title: '选择要扫描的目录' })
+    const selected = await open({
+      directory: true,
+      multiple: false,
+      title: t('security.pickDirTitle'),
+    })
     if (typeof selected === 'string') {
       setCustomPath(selected)
       startAndEnter('custom_path', selected)
@@ -165,7 +192,11 @@ export function SecurityPage({
   }
 
   const handlePickFile = async () => {
-    const selected = await open({ directory: false, multiple: false, title: '选择要扫描的单个文件' })
+    const selected = await open({
+      directory: false,
+      multiple: false,
+      title: t('security.pickFileTitle'),
+    })
     if (typeof selected === 'string') {
       setCustomPath(selected)
       startAndEnter('custom_path', selected)
@@ -176,8 +207,8 @@ export function SecurityPage({
     const selected = await open({
       directory: false,
       multiple: false,
-      title: '选择要导入的开源 YARA 规则文件（.yar / .yara）',
-      filters: [{ name: 'YARA 规则', extensions: ['yar', 'yara'] }],
+      title: t('security.importYaraTitle'),
+      filters: [{ name: t('security.yaraFilterName'), extensions: ['yar', 'yara'] }],
     })
     if (typeof selected === 'string') {
       onImportLocalYara(selected)
@@ -185,7 +216,7 @@ export function SecurityPage({
   }
 
   const renderFindingCard = (finding: ThreatFinding, isAdvisory: boolean) => {
-    const sev = SEVERITY_META[finding.severity]
+    const sev = severityMeta[finding.severity]
     const isBusy = busyId === finding.id
     const isOfficial = finding.trustTier === 'official_builtin'
     const defenderRes = defenderResults[finding.filePath]
@@ -207,14 +238,14 @@ export function SecurityPage({
                 {sev.label}
               </span>
               <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium">
-                {CATEGORY_LABELS[finding.category]}
+                {categoryLabels[finding.category]}
               </span>
               <span className="text-[11px] px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-700 font-mono">
-                置信度 {finding.confidence}%
+                {t('security.confidence', { n: finding.confidence })}
               </span>
               {isOfficial && (
                 <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 font-medium">
-                  官方内置目录
+                  {t('security.officialBuiltin')}
                 </span>
               )}
             </div>
@@ -245,7 +276,7 @@ export function SecurityPage({
             onClick={() => onRevealFile(finding.filePath)}
             className="text-xs px-2.5 py-1.5 rounded-full border border-slate-200 hover:bg-slate-50 cursor-pointer"
           >
-            定位文件
+            {t('security.locateFile')}
           </button>
           {!isAdvisory && (
             <button
@@ -254,7 +285,7 @@ export function SecurityPage({
               onClick={() => onVerifyWithDefender(finding.filePath)}
               className="text-xs px-2.5 py-1.5 rounded-full border border-blue-200 text-blue-700 hover:bg-blue-50 disabled:opacity-50 cursor-pointer"
             >
-              {isVerifying ? 'Defender / AMSI 复核中…' : 'Defender / AMSI 复核'}
+              {isVerifying ? t('security.defenderVerifying') : t('security.defenderVerify')}
             </button>
           )}
           {!isAdvisory && (
@@ -262,11 +293,11 @@ export function SecurityPage({
               type="button"
               disabled={isBusy || isQueryingIntel}
               onClick={() => onQueryCloudIntel(finding)}
-              title="仅发送 SHA-256 哈希与可疑域名至 MalwareBazaar / ThreatFox，绝不上传文件"
+              title={t('security.intelTitle')}
               className="text-xs px-2.5 py-1.5 rounded-full border border-violet-200 text-violet-700 hover:bg-violet-50 disabled:opacity-50 flex items-center gap-1 cursor-pointer"
             >
               <Globe className="w-3.5 h-3.5" />
-              {isQueryingIntel ? '情报查询中…' : '云端情报复核'}
+              {isQueryingIntel ? t('security.intelQuerying') : t('security.intelQuery')}
             </button>
           )}
           <button
@@ -276,7 +307,7 @@ export function SecurityPage({
             className="text-xs px-2.5 py-1.5 rounded-full border border-emerald-200 text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 flex items-center gap-1 cursor-pointer"
           >
             <BadgeCheck className="w-3.5 h-3.5" />
-            信任此文件
+            {t('security.trustFile')}
           </button>
           {!isAdvisory && (
             <button
@@ -286,7 +317,7 @@ export function SecurityPage({
               className="text-xs px-3 py-1.5 rounded-full bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-medium flex items-center gap-1 cursor-pointer"
             >
               <Archive className="w-3.5 h-3.5" />
-              隔离
+              {t('security.quarantine')}
             </button>
           )}
         </div>
@@ -312,7 +343,7 @@ export function SecurityPage({
 
         <div className="text-xs text-emerald-700 flex items-center gap-1.5">
           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-          <span>处置建议：{finding.recommendation}</span>
+          <span>{t('security.recommendation', { text: finding.recommendation })}</span>
         </div>
       </div>
     )
@@ -328,18 +359,18 @@ export function SecurityPage({
           className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer shadow-sm"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          返回安全扫描
+          {t('security.backSecurity')}
         </button>
-        <h1 className="text-xl font-extrabold text-slate-900">安全隔离区</h1>
+        <h1 className="text-xl font-extrabold text-slate-900">{t('security.quarantineTitle')}</h1>
         <div className="space-y-3">
           {quarantineRecords.length === 0 ? (
             <div className="rounded-2xl bg-white/80 py-14 text-center text-xs text-slate-400 space-y-2">
               <Archive className="w-8 h-8 text-slate-300 mx-auto" />
-              <div>隔离区为空</div>
+              <div>{t('security.quarantineEmptyState')}</div>
             </div>
           ) : (
             quarantineRecords.map((rec) => {
-              const sev = SEVERITY_META[rec.severity]
+              const sev = severityMeta[rec.severity]
               const isBusy = busyId === rec.id
               return (
                 <div
@@ -354,9 +385,11 @@ export function SecurityPage({
                       <span className="text-sm font-semibold">{rec.fileName}</span>
                       <span className="text-[11px] text-slate-400">{formatBytes(rec.sizeBytes)}</span>
                     </div>
-                    <div className="text-xs text-slate-500">原因：{rec.reason}</div>
+                    <div className="text-xs text-slate-500">
+                      {t('security.reason', { reason: rec.reason })}
+                    </div>
                     <div className="text-[11px] font-mono text-slate-400 truncate">
-                      原路径：{rec.originalPath}
+                      {t('security.originalPath', { path: rec.originalPath })}
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -367,7 +400,7 @@ export function SecurityPage({
                       className="text-xs px-3 py-1.5 rounded-full border border-slate-300 hover:bg-slate-50 disabled:opacity-50 flex items-center gap-1 cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
-                      还原
+                      {t('security.restore')}
                     </button>
                     <button
                       type="button"
@@ -376,7 +409,7 @@ export function SecurityPage({
                       className="text-xs px-3 py-1.5 rounded-full bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white flex items-center gap-1 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      彻底销毁
+                      {t('security.destroy')}
                     </button>
                   </div>
                 </div>
@@ -398,9 +431,9 @@ export function SecurityPage({
           className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer shadow-sm"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          返回安全扫描
+          {t('security.backSecurity')}
         </button>
-        <h1 className="text-xl font-extrabold text-slate-900">信任白名单与内置 Agent 基线</h1>
+        <h1 className="text-xl font-extrabold text-slate-900">{t('security.whitelistTitle')}</h1>
 
         {engineInfo && engineInfo.builtinAgentProfiles.length > 0 && (
           <div className="rounded-2xl bg-white/95 p-4 space-y-3 shadow-[0_4px_16px_-8px_rgba(16,185,129,0.16)]">
@@ -408,10 +441,12 @@ export function SecurityPage({
               <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
               <div>
                 <div className="text-sm font-extrabold text-slate-900">
-                  内置主流 Agent 行为基线（{engineInfo.builtinAgentProfiles.length} 款）
+                  {t('security.builtinBaseline', {
+                    count: engineInfo.builtinAgentProfiles.length,
+                  })}
                 </div>
                 <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                  基线不是整目录放行：官方本体与内嵌静态资源（如 WASM/字体）不误报；但若超出域名基线、Base64 解码命中恶意载荷、或可执行文件数字签名被篡改，仍会立刻报高危威胁。
+                  {t('security.builtinBaselineDesc')}
                 </p>
               </div>
             </div>
@@ -423,8 +458,11 @@ export function SecurityPage({
                 >
                   <div className="font-bold text-slate-800">{p.name}</div>
                   <div className="text-slate-400">{p.vendor}</div>
-                  <div className="text-emerald-700 font-mono truncate mt-0.5" title={p.allowedDomains.join(', ')}>
-                    域名：{p.allowedDomains.join(', ')}
+                  <div
+                    className="text-emerald-700 font-mono truncate mt-0.5"
+                    title={p.allowedDomains.join(', ')}
+                  >
+                    {t('security.domains', { domains: p.allowedDomains.join(', ') })}
                   </div>
                 </div>
               ))}
@@ -432,14 +470,12 @@ export function SecurityPage({
           </div>
         )}
 
-        <div className="text-sm font-bold text-slate-800 pt-1">
-          用户自定义白名单（SHA-256 绑定，文件被篡改将自动失效）
-        </div>
+        <div className="text-sm font-bold text-slate-800 pt-1">{t('security.customWhitelist')}</div>
         <div className="space-y-3">
           {whitelistEntries.length === 0 ? (
             <div className="rounded-2xl bg-white/80 py-14 text-center text-xs text-slate-400 space-y-2">
               <BadgeCheck className="w-8 h-8 text-slate-300 mx-auto" />
-              <div>信任白名单为空</div>
+              <div>{t('security.whitelistEmptyState')}</div>
             </div>
           ) : (
             whitelistEntries.map((entry) => {
@@ -455,10 +491,10 @@ export function SecurityPage({
                       <span className="text-[11px] text-slate-400">{entry.note}</span>
                     </div>
                     <div className="text-[11px] font-mono text-slate-500 truncate">
-                      路径：{entry.filePath}
+                      {t('security.pathLabel', { path: entry.filePath })}
                     </div>
                     <div className="text-[11px] font-mono text-slate-400 truncate">
-                      SHA-256：{entry.sha256}
+                      {t('security.sha256Label', { hash: entry.sha256 })}
                     </div>
                   </div>
                   <button
@@ -467,7 +503,7 @@ export function SecurityPage({
                     onClick={() => onRemoveWhitelist(entry.id)}
                     className="text-xs px-3 py-1.5 rounded-full border border-slate-300 hover:bg-slate-50 disabled:opacity-50 cursor-pointer shrink-0"
                   >
-                    撤销信任
+                    {t('security.revokeTrust')}
                   </button>
                 </div>
               )
@@ -485,10 +521,10 @@ export function SecurityPage({
         <ScanOverlay
           open={scanning}
           foundBytes={scanProgress?.scannedFiles ?? 0}
-          stepTitle={scanProgress?.stage || '正在初始化安全引擎…'}
+          stepTitle={scanProgress?.stage || t('security.initEngine')}
           progressPct={scanPct}
-          title="正在安全体检"
-          valueHint="已扫描"
+          title={t('security.scanningTitle')}
+          valueHint={t('security.scannedHint')}
           formatValue={(n) => `${Math.round(n)}`}
         />
 
@@ -500,18 +536,21 @@ export function SecurityPage({
             className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer shadow-sm"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            返回首页
+            {t('common.backHome')}
           </button>
           <div className="text-center min-w-0">
             <h1 className="text-lg font-extrabold text-slate-900 tracking-tight">
-              {scanning ? '安全体检中' : '体检结果'}
+              {scanning ? t('security.scanning') : t('security.resultTitle')}
             </h1>
             <p className="text-[11px] text-slate-500 mt-0.5 truncate">
               {scanning
-                ? scanProgress?.stage || '双引擎审计进行中'
+                ? scanProgress?.stage || t('security.dualEngine')
                 : report
-                  ? `${report.targetLabel} · 已扫 ${report.scannedFiles} 项`
-                  : '暂无结果'}
+                  ? t('security.scannedItems', {
+                      target: report.targetLabel,
+                      count: report.scannedFiles,
+                    })
+                  : t('security.noResult')}
             </p>
           </div>
           {scanning ? (
@@ -521,7 +560,7 @@ export function SecurityPage({
               className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 text-white px-3.5 py-2 text-xs font-semibold hover:bg-rose-700 cursor-pointer"
             >
               <Square className="w-3 h-3" />
-              停止
+              {t('security.stop')}
             </button>
           ) : (
             <button
@@ -529,7 +568,7 @@ export function SecurityPage({
               onClick={() => setView('home')}
               className="inline-flex items-center gap-1.5 rounded-full border border-orange-200 bg-white px-3.5 py-2 text-xs font-semibold text-orange-700 hover:bg-orange-50 cursor-pointer shadow-sm"
             >
-              再次体检
+              {t('security.rescan')}
             </button>
           )}
         </div>
@@ -540,9 +579,17 @@ export function SecurityPage({
               <div className="flex items-center gap-1.5 flex-wrap">
                 {(
                   [
-                    ['findings', `高危威胁（${report?.findings.length ?? 0}）`],
-                    ['advisories', `审查提示（${report?.advisories.length ?? 0}）`],
-                    ['assets', `AI 资产（${report?.discoveredAiAssets.length ?? 0}）`],
+                    ['findings', t('security.tabFindings', { count: report?.findings.length ?? 0 })],
+                    [
+                      'advisories',
+                      t('security.tabAdvisories', { count: report?.advisories.length ?? 0 }),
+                    ],
+                    [
+                      'assets',
+                      t('security.tabAssets', {
+                        count: report?.discoveredAiAssets.length ?? 0,
+                      }),
+                    ],
                   ] as const
                 ).map(([key, label]) => (
                   <button
@@ -576,7 +623,7 @@ export function SecurityPage({
                           : 'text-slate-500 hover:bg-slate-100'
                       }`}
                     >
-                      {lvl === 'all' ? '全部' : SEVERITY_META[lvl].label}
+                      {lvl === 'all' ? t('common.all') : severityMeta[lvl].label}
                     </button>
                   ))}
                 </div>
@@ -586,15 +633,19 @@ export function SecurityPage({
             <div className="p-4 space-y-3">
               {resultTab === 'findings' &&
                 (!report ? (
-                  <div className="py-12 text-center text-xs text-slate-400">尚未完成体检</div>
+                  <div className="py-12 text-center text-xs text-slate-400">
+                    {t('security.notScannedYet')}
+                  </div>
                 ) : filteredFindings.length === 0 ? (
                   <div className="py-10 text-center space-y-2">
                     <ShieldCheck className="w-10 h-10 text-emerald-500 mx-auto" />
-                    <div className="text-sm font-semibold text-emerald-700">未发现高危安全威胁</div>
+                    <div className="text-sm font-semibold text-emerald-700">
+                      {t('security.noThreats')}
+                    </div>
                     <div className="text-xs text-slate-400">
                       {report.advisories.length > 0
-                        ? `另有 ${report.advisories.length} 条审查提示可在对应标签查看`
-                        : '本次扫描已通过 AI 审计与 YARA-X 检查'}
+                        ? t('security.moreAdvisories', { count: report.advisories.length })
+                        : t('security.passedScan')}
                     </div>
                   </div>
                 ) : (
@@ -603,11 +654,13 @@ export function SecurityPage({
 
               {resultTab === 'advisories' &&
                 (!report || report.advisories.length === 0 ? (
-                  <div className="py-10 text-center text-xs text-slate-400">暂无审查提示</div>
+                  <div className="py-10 text-center text-xs text-slate-400">
+                    {t('security.noAdvisories')}
+                  </div>
                 ) : (
                   <>
                     <div className="rounded-xl bg-sky-50 px-3.5 py-2.5 text-xs text-sky-800">
-                      以下为低风险或官方来源提示，默认不提供隔离，避免误删正常组件。
+                      {t('security.advisoriesHint')}
                     </div>
                     {report.advisories.map((adv) => renderFindingCard(adv, true))}
                   </>
@@ -616,7 +669,7 @@ export function SecurityPage({
               {resultTab === 'assets' &&
                 (!report || report.discoveredAiAssets.length === 0 ? (
                   <div className="py-10 text-center text-xs text-slate-400">
-                    运行「AI 生态一键体检」后将展示本机 AI 资产
+                    {t('security.noAssets')}
                   </div>
                 ) : (
                   <div className="divide-y divide-slate-100">
@@ -629,7 +682,7 @@ export function SecurityPage({
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-semibold text-slate-800">{asset.toolName}</span>
                             <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-700">
-                              {ASSET_KIND_LABELS[asset.kind]}
+                              {assetKindLabels[asset.kind]}
                             </span>
                             <span className="text-[11px] text-slate-400">
                               {formatBytes(asset.sizeBytes)}
@@ -644,7 +697,7 @@ export function SecurityPage({
                           onClick={() => onRevealFile(asset.path)}
                           className="text-xs px-2.5 py-1 rounded-full border border-slate-200 hover:bg-slate-50 shrink-0 cursor-pointer"
                         >
-                          定位
+                          {t('common.locate')}
                         </button>
                       </div>
                     ))}
@@ -663,29 +716,28 @@ export function SecurityPage({
       <section className="flex flex-col md:flex-row md:items-end justify-between gap-4 pt-1">
         <div className="space-y-3">
           <h1 className="text-[34px] font-black tracking-tight text-slate-900 leading-[1.18] italic">
-            安全
+            {t('security.hero.prefix')}
             <span className="bg-gradient-to-r from-orange-500 to-amber-500 bg-clip-text text-transparent">
-              体检
+              {t('security.hero.highlight1')}
             </span>
             <br />
-            守护 AI 与
+            {t('security.hero.mid')}
             <span className="bg-gradient-to-r from-orange-500 to-amber-500 bg-clip-text text-transparent">
-              系统
+              {t('security.hero.highlight2')}
             </span>
+            {t('security.hero.suffix')}
           </h1>
-          <p className="text-sm text-slate-600 font-medium max-w-lg">
-            选择下方体检模块开始扫描；高危威胁与审查提示将在结果页分离展示
-          </p>
+          <p className="text-sm text-slate-600 font-medium max-w-lg">{t('security.subtitle')}</p>
           <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
               disabled={updatingRules}
               onClick={onUpdateCommunityRules}
               className="text-xs px-3 py-1.5 rounded-full border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 disabled:opacity-50 flex items-center gap-1.5 cursor-pointer font-medium"
-              title="从 Neo23x0/signature-base 拉取精选开源 YARA 规则并经 YARA-X 校验后生效"
+              title={t('security.updateRulesTitle')}
             >
               <CloudDownload className="w-3.5 h-3.5" />
-              {updatingRules ? '正在拉取开源规则…' : '更新开源 YARA 规则'}
+              {updatingRules ? t('security.updatingRules') : t('security.updateRules')}
             </button>
             <button
               type="button"
@@ -693,7 +745,7 @@ export function SecurityPage({
               className="text-xs px-3 py-1.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer"
             >
               <FilePlus2 className="w-3.5 h-3.5" />
-              导入 .yar
+              {t('security.importYar')}
             </button>
             <button
               type="button"
@@ -701,7 +753,7 @@ export function SecurityPage({
               className="text-xs px-3 py-1.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer"
             >
               <FolderOpen className="w-3.5 h-3.5" />
-              规则目录
+              {t('security.rulesDir')}
             </button>
             <button
               type="button"
@@ -709,7 +761,7 @@ export function SecurityPage({
               className="text-xs px-3 py-1.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              重载
+              {t('security.reload')}
             </button>
           </div>
         </div>
@@ -718,18 +770,29 @@ export function SecurityPage({
 
       <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
-          { label: 'AI 审计规则', value: `${engineInfo?.aiRuleCount ?? '—'} 条` },
           {
-            label: 'YARA-X 规则',
+            label: t('security.statAiRules'),
+            value:
+              engineInfo?.aiRuleCount != null
+                ? t('common.countUnit', { n: engineInfo.aiRuleCount })
+                : t('common.dash'),
+          },
+          {
+            label: t('security.statYaraRules'),
             value: engineInfo
-              ? `${engineInfo.yaraBuiltinRules + engineInfo.yaraCustomRules} 条`
-              : '—',
+              ? t('common.countUnit', {
+                  n: engineInfo.yaraBuiltinRules + engineInfo.yaraCustomRules,
+                })
+              : t('common.dash'),
           },
           {
-            label: 'Defender',
-            value: engineInfo?.defenderAvailable ? '已就绪' : '不可用',
+            label: t('security.statDefender'),
+            value: engineInfo?.defenderAvailable ? t('common.ready') : t('common.unavailable'),
           },
-          { label: '隔离 / 白名单', value: `${quarantineRecords.length} / ${whitelistEntries.length}` },
+          {
+            label: t('security.statQuarantineWhitelist'),
+            value: `${quarantineRecords.length} / ${whitelistEntries.length}`,
+          },
         ].map((stat) => (
           <div
             key={stat.label}
@@ -754,16 +817,16 @@ export function SecurityPage({
               <ChevronRight className="w-3.5 h-3.5" />
             </span>
           </div>
-          <h2 className="mt-4 text-lg font-extrabold text-slate-900">AI 生态一键体检</h2>
+          <h2 className="mt-4 text-lg font-extrabold text-slate-900">{t('security.aiAuditTitle')}</h2>
           <p className="mt-1.5 text-xs text-slate-600 leading-relaxed flex-1">
-            扫描 Claude / Cursor / Gemini / Codex / MCP / Skill，排除会话与扩展噪音。
+            {t('security.aiAuditDesc')}
           </p>
           <ShimmerButton
             disabled={scanning}
             onClick={() => startAndEnter('ai_audit')}
             className="mt-5 w-full rounded-full py-2.5 text-xs font-bold from-indigo-500 via-indigo-600 to-violet-600"
           >
-            开始 AI 安全体检
+            {t('security.aiAuditCta')}
           </ShimmerButton>
         </motion.div>
 
@@ -779,9 +842,9 @@ export function SecurityPage({
               <ChevronRight className="w-3.5 h-3.5" />
             </span>
           </div>
-          <h2 className="mt-4 text-lg font-extrabold text-slate-900">高危目录快扫</h2>
+          <h2 className="mt-4 text-lg font-extrabold text-slate-900">{t('security.quickTitle')}</h2>
           <p className="mt-1.5 text-xs text-slate-600 leading-relaxed flex-1">
-            YARA-X 快查下载目录、TEMP、启动项中的木马与恶意脚本。
+            {t('security.quickDesc')}
           </p>
           <ShimmerButton
             disabled={scanning}
@@ -789,7 +852,7 @@ export function SecurityPage({
             variant="emerald"
             className="mt-5 w-full rounded-full py-2.5 text-xs font-bold"
           >
-            开始高危目录快扫
+            {t('security.quickCta')}
           </ShimmerButton>
         </motion.div>
 
@@ -805,13 +868,13 @@ export function SecurityPage({
               <ChevronRight className="w-3.5 h-3.5" />
             </span>
           </div>
-          <h2 className="mt-4 text-lg font-extrabold text-slate-900">自定义查杀</h2>
+          <h2 className="mt-4 text-lg font-extrabold text-slate-900">{t('security.customTitle')}</h2>
           <p className="mt-1.5 text-xs text-slate-600 leading-relaxed flex-1">
-            对指定目录或单文件执行双引擎深度检测，适合下载 Skill / MCP 前核查。
+            {t('security.customDesc')}
           </p>
           {customPath && (
             <div className="mt-2 text-[11px] text-slate-500 truncate" title={customPath}>
-              上次：{customPath}
+              {t('security.lastPath', { path: customPath })}
             </div>
           )}
           <div className="mt-5 flex gap-2">
@@ -821,7 +884,7 @@ export function SecurityPage({
               onClick={() => void handlePickDirectory()}
               className="flex-1 py-2.5 rounded-full bg-slate-900 text-white hover:opacity-90 disabled:opacity-50 text-xs font-semibold cursor-pointer"
             >
-              选目录
+              {t('security.pickDir')}
             </button>
             <button
               type="button"
@@ -829,7 +892,7 @@ export function SecurityPage({
               onClick={() => void handlePickFile()}
               className="flex-1 py-2.5 rounded-full border border-orange-200 bg-white text-orange-800 hover:bg-orange-50 disabled:opacity-50 text-xs font-semibold cursor-pointer"
             >
-              选文件
+              {t('security.pickFile')}
             </button>
           </div>
         </motion.div>
@@ -845,11 +908,11 @@ export function SecurityPage({
             <Archive className="w-4 h-4" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-sm font-extrabold text-slate-900">安全隔离区</div>
+            <div className="text-sm font-extrabold text-slate-900">{t('security.quarantineCard')}</div>
             <div className="text-[11px] text-slate-500 mt-0.5">
               {quarantineRecords.length > 0
-                ? `${quarantineRecords.length} 个已隔离文件`
-                : '暂无隔离文件'}
+                ? t('security.quarantineCount', { count: quarantineRecords.length })
+                : t('security.quarantineEmpty')}
             </div>
           </div>
           <ChevronRight className="w-4 h-4 text-slate-400" />
@@ -864,12 +927,15 @@ export function SecurityPage({
             <BadgeCheck className="w-4 h-4" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-sm font-extrabold text-slate-900">信任白名单</div>
+            <div className="text-sm font-extrabold text-slate-900">{t('security.whitelistCard')}</div>
             <div className="text-[11px] text-slate-500 mt-0.5">
-              内置 {engineInfo?.builtinAgentProfiles.length ?? 0} 款 Agent 基线 ·{' '}
-              {whitelistEntries.length > 0
-                ? `${whitelistEntries.length} 项 SHA-256 绑定`
-                : '0 项自定义'}
+              {t('security.whitelistSummary', {
+                builtin: engineInfo?.builtinAgentProfiles.length ?? 0,
+                custom:
+                  whitelistEntries.length > 0
+                    ? t('security.whitelistCustom', { count: whitelistEntries.length })
+                    : t('security.whitelistNone'),
+              })}
             </div>
           </div>
           <ChevronRight className="w-4 h-4 text-slate-400" />
@@ -884,9 +950,13 @@ export function SecurityPage({
         >
           <ShieldAlert className="w-5 h-5 text-orange-500 shrink-0" />
           <div className="min-w-0 flex-1">
-            <div className="text-sm font-bold text-slate-900">查看上次体检结果</div>
+            <div className="text-sm font-bold text-slate-900">{t('security.lastReport')}</div>
             <div className="text-[11px] text-slate-500 truncate">
-              {report.targetLabel} · 威胁 {report.findings.length} · 提示 {report.advisories.length}
+              {t('security.lastReportMeta', {
+                target: report.targetLabel,
+                threats: report.findings.length,
+                advisories: report.advisories.length,
+              })}
             </div>
           </div>
           <ChevronRight className="w-4 h-4 text-slate-400" />

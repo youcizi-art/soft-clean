@@ -20,6 +20,7 @@ import { ShimmerButton } from '../components/MotionPrimitives'
 import { SpaceDonutChart } from '../components/SpaceDonutChart'
 import { Drive3DIcon } from '../components/ModuleIcons'
 import { ScanOverlay } from '../components/RadarScanner'
+import { useI18n } from '../i18n'
 
 export interface CachedSpaceScan {
   result: SpaceScanResult
@@ -42,10 +43,10 @@ const RISK_STYLE: Record<MigrationRiskLevel, string> = {
   forbidden: 'bg-rose-500/15 text-rose-700 border-rose-500/30',
 }
 
-const ADVICE_STYLE: Record<FileAdviceLevel, { label: string; className: string }> = {
-  safe: { label: '可安全删除', className: 'bg-emerald-400/20 text-emerald-300' },
-  caution: { label: '需确认用途', className: 'bg-amber-400/20 text-amber-300' },
-  danger: { label: '禁止手动删除', className: 'bg-rose-400/20 text-rose-300' },
+const ADVICE_CLASS: Record<FileAdviceLevel, string> = {
+  safe: 'bg-emerald-400/20 text-emerald-300',
+  caution: 'bg-amber-400/20 text-amber-300',
+  danger: 'bg-rose-400/20 text-rose-300',
 }
 
 /**
@@ -60,6 +61,7 @@ export function SpaceMapPage({
   onPickForMigration,
   onRevealFile,
 }: SpaceMapPageProps) {
+  const { t } = useI18n()
   const [view, setView] = useState<'home' | 'result'>('home')
   const [selectedDrive, setSelectedDrive] = useState(
     () => initialDrive || drives[0]?.root || 'C:\\',
@@ -73,6 +75,12 @@ export function SpaceMapPage({
     null,
   )
   const [fileTipPos, setFileTipPos] = useState<{ top: number; left: number } | null>(null)
+
+  const adviceStyle: Record<FileAdviceLevel, { label: string; className: string }> = {
+    safe: { label: t('spaceMap.adviceSafe'), className: ADVICE_CLASS.safe },
+    caution: { label: t('spaceMap.adviceCaution'), className: ADVICE_CLASS.caution },
+    danger: { label: t('spaceMap.adviceDanger'), className: ADVICE_CLASS.danger },
+  }
 
   useEffect(() => {
     if (!initialDrive) return
@@ -116,6 +124,15 @@ export function SpaceMapPage({
   }
 
   const hoveredFileInfo = hoveredFile ? identifyBigFile(hoveredFile.fullPath) : null
+  const hoveredCategory = hoveredFileInfo
+    ? t(`fileKnowledge.${hoveredFileInfo.id}.category`)
+    : ''
+  const hoveredPurpose = hoveredFileInfo
+    ? t(`fileKnowledge.${hoveredFileInfo.id}.purpose`)
+    : ''
+  const hoveredAdvice = hoveredFileInfo
+    ? t(`fileKnowledge.${hoveredFileInfo.id}.advice`)
+    : ''
 
   // —— 分析结果页 ——
   if (view === 'result') {
@@ -124,9 +141,9 @@ export function SpaceMapPage({
         <ScanOverlay
           open={isScanning}
           foundBytes={0}
-          stepTitle={`正在构建 ${resultLetter} 空间全景图…`}
+          stepTitle={t('spaceMap.buildingMap', { letter: resultLetter })}
           progressPct={isScanning ? 42 : 100}
-          title="正在分析磁盘"
+          title={t('spaceMap.analyzingDisk')}
         />
 
         <div className="flex items-center justify-between gap-3">
@@ -137,19 +154,21 @@ export function SpaceMapPage({
             className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer shadow-sm"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            返回
+            {t('spaceMap.back')}
           </button>
 
           <div className="text-center min-w-0">
             <h1 className="text-lg font-extrabold text-slate-900 tracking-tight">
-              {isScanning ? `正在分析 ${resultLetter}` : `${resultLetter} 分析结果`}
+              {isScanning
+                ? t('spaceMap.analyzing', { letter: resultLetter })
+                : t('spaceMap.analyzeResult', { letter: resultLetter })}
             </h1>
             <p className="text-[11px] text-slate-500 mt-0.5 truncate">
               {isScanning
-                ? '请稍候，完成后将展示环形占比与大文件清单'
+                ? t('spaceMap.analyzingHint')
                 : cached
-                  ? `分析于 ${cached.scannedAt}`
-                  : '暂无结果'}
+                  ? t('spaceMap.analyzedAt', { time: cached.scannedAt })
+                  : t('spaceMap.noResult')}
             </p>
           </div>
 
@@ -163,7 +182,7 @@ export function SpaceMapPage({
             className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-white px-3.5 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-50 cursor-pointer shadow-sm"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isScanning ? 'animate-spin' : ''}`} />
-            重新分析
+            {t('spaceMap.reanalyze')}
           </button>
         </div>
 
@@ -199,14 +218,14 @@ export function SpaceMapPage({
                     </span>
                   </div>
                   <span className="text-xs font-bold text-slate-600 tabular-nums shrink-0">
-                    合计 {formatBytes(currentNode.sizeBytes)}
+                    {t('common.total', { size: formatBytes(currentNode.sizeBytes) })}
                   </span>
                 </div>
 
                 <div className="divide-y divide-slate-100 max-h-[380px] overflow-y-auto">
                   {currentNode.children.length === 0 ? (
                     <div className="py-12 text-center text-xs text-slate-400">
-                      当前目录下没有子文件夹
+                      {t('spaceMap.noChildren')}
                     </div>
                   ) : (
                     currentNode.children.map((child) => {
@@ -242,7 +261,9 @@ export function SpaceMapPage({
                               </span>
                               {child.migrated ? (
                                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-700 shrink-0">
-                                  已迁移 · 省 {formatBytes(child.migrated.savedBytes)}
+                                  {t('spaceMap.migratedSaved', {
+                                    size: formatBytes(child.migrated.savedBytes),
+                                  })}
                                 </span>
                               ) : (
                                 <span
@@ -270,7 +291,7 @@ export function SpaceMapPage({
                                   className="opacity-0 group-hover:opacity-100 inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/25 transition-opacity cursor-pointer"
                                 >
                                   <ArrowRightLeft className="w-3 h-3" />
-                                  迁移释放
+                                  {t('spaceMap.migrateFree')}
                                 </button>
                               )}
 
@@ -306,12 +327,13 @@ export function SpaceMapPage({
             <div className="rounded-2xl bg-white/90 overflow-hidden shadow-[0_6px_24px_-12px_rgba(37,99,235,0.14)]">
               <div className="px-4 py-3 bg-slate-50/80">
                 <div className="text-xs font-semibold text-slate-700">
-                  Top 大文件（共 {result.bigFiles.length} 个）
+                  {t('spaceMap.bigFiles', { count: result.bigFiles.length })}
                 </div>
               </div>
               <div className="divide-y divide-slate-100 max-h-[640px] overflow-y-auto">
                 {result.bigFiles.map((file) => {
                   const info = identifyBigFile(file.fullPath)
+                  const category = t(`fileKnowledge.${info.id}.category`)
                   return (
                     <div
                       key={file.fullPath}
@@ -338,14 +360,14 @@ export function SpaceMapPage({
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2 mt-1">
-                        <span className="text-[10px] text-slate-400 truncate">{info.category}</span>
+                        <span className="text-[10px] text-slate-400 truncate">{category}</span>
                         <button
                           type="button"
                           onClick={() => onRevealFile(file.fullPath)}
                           className="opacity-0 group-hover:opacity-100 inline-flex items-center gap-1 text-[10px] text-blue-600 hover:underline shrink-0 cursor-pointer"
                         >
                           <FolderOpen className="w-3 h-3" />
-                          定位
+                          {t('common.locate')}
                         </button>
                       </div>
                     </div>
@@ -367,20 +389,20 @@ export function SpaceMapPage({
               className="fixed z-[90] w-[240px] rounded-2xl bg-slate-900/95 text-white px-3.5 py-3 shadow-2xl pointer-events-none"
             >
               <div className="flex items-center justify-between gap-2 mb-2">
-                <span className="text-xs font-bold truncate">{hoveredFileInfo.category}</span>
+                <span className="text-xs font-bold truncate">{hoveredCategory}</span>
                 <span
-                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold shrink-0 ${ADVICE_STYLE[hoveredFileInfo.level].className}`}
+                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold shrink-0 ${adviceStyle[hoveredFileInfo.level].className}`}
                 >
-                  {ADVICE_STYLE[hoveredFileInfo.level].label}
+                  {adviceStyle[hoveredFileInfo.level].label}
                 </span>
               </div>
               <p className="text-[11px] text-slate-200 leading-relaxed">
-                <span className="text-slate-400">作用：</span>
-                {hoveredFileInfo.purpose}
+                <span className="text-slate-400">{t('spaceMap.purpose')}</span>
+                {hoveredPurpose}
               </p>
               <p className="text-[11px] text-slate-300 leading-relaxed mt-1.5">
-                <span className="text-slate-400">建议：</span>
-                {hoveredFileInfo.advice}
+                <span className="text-slate-400">{t('spaceMap.advice')}</span>
+                {hoveredAdvice}
               </p>
             </motion.div>
           )}
@@ -395,21 +417,19 @@ export function SpaceMapPage({
       <section className="flex flex-col md:flex-row md:items-center justify-between gap-4 pt-1">
         <div className="space-y-3">
           <h1 className="text-[34px] font-black tracking-tight text-slate-900 leading-[1.18] italic">
-            看清
+            {t('spaceMap.hero.prefix')}
             <span className="bg-gradient-to-r from-blue-600 to-sky-500 bg-clip-text text-transparent">
-              每一块
+              {t('spaceMap.hero.highlight1')}
             </span>
-            磁盘
+            {t('spaceMap.hero.mid')}
             <br />
-            找到
+            {t('spaceMap.hero.midLine')}
             <span className="bg-gradient-to-r from-blue-600 to-sky-500 bg-clip-text text-transparent">
-              真正
+              {t('spaceMap.hero.highlight2')}
             </span>
-            占空间的文件
+            {t('spaceMap.hero.suffix')}
           </h1>
-          <p className="text-sm text-slate-600 font-medium">
-            选择磁盘后点击开始分析，生成环形占比与大文件清单
-          </p>
+          <p className="text-sm text-slate-600 font-medium">{t('spaceMap.subtitle')}</p>
 
           <div className="flex items-center gap-3 pt-1 flex-wrap">
             <ShimmerButton
@@ -418,7 +438,7 @@ export function SpaceMapPage({
               className="rounded-full px-8 py-3.5 text-base font-bold from-[#3490ff] via-[#2574fc] to-[#1a5df5] shadow-[0_10px_26px_-6px_rgba(37,116,252,0.55)]"
             >
               <Search className="w-5 h-5" />
-              开始分析 {driveLetter}
+              {t('spaceMap.startAnalyze', { letter: driveLetter })}
             </ShimmerButton>
             {homeCached && (
               <button
@@ -428,7 +448,7 @@ export function SpaceMapPage({
                 className="inline-flex items-center justify-center gap-2 rounded-full border border-blue-200 bg-white/90 px-7 py-3 text-sm font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-50 cursor-pointer shadow-[0_10px_24px_-6px_rgba(37,116,252,0.18)]"
               >
                 <HardDrive className="w-4 h-4" />
-                查看分析结果
+                {t('spaceMap.viewCached')}
               </button>
             )}
           </div>
@@ -440,7 +460,7 @@ export function SpaceMapPage({
           <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center">
             <HardDrive className="w-3.5 h-3.5" />
           </span>
-          选择磁盘
+          {t('spaceMap.selectDisk')}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -450,6 +470,7 @@ export function SpaceMapPage({
             const lowSpace = pct >= 85
             const active = drive.root === selectedDrive
             const hasCache = Boolean(resultsByDrive[drive.root])
+            const letter = drive.root.slice(0, 2)
 
             return (
               <button
@@ -465,16 +486,19 @@ export function SpaceMapPage({
                 <div className="flex items-center justify-between gap-1.5">
                   <span className="text-xs font-bold text-slate-800 truncate">
                     {drive.label
-                      ? `${drive.label} (${drive.root.slice(0, 2)})`
-                      : `本地磁盘 (${drive.root.slice(0, 2)})`}
+                      ? t('common.labeledDisk', { label: drive.label, letter })
+                      : t('common.localDisk', { letter })}
                   </span>
                   <div className="flex items-center gap-1.5 shrink-0">
                     {hasCache && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" title="已有缓存" />
+                      <span
+                        className="w-1.5 h-1.5 rounded-full bg-emerald-400"
+                        title={t('spaceMap.cachedTitle')}
+                      />
                     )}
                     {isSystem && (
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-600">
-                        系统盘
+                        {t('common.systemDisk')}
                       </span>
                     )}
                   </div>
@@ -503,9 +527,9 @@ export function SpaceMapPage({
                 </div>
 
                 <div className="flex items-center justify-between text-[11px] text-slate-500 tabular-nums">
-                  <span>已用 {pct.toFixed(1)}%</span>
+                  <span>{t('common.usedPct', { pct: pct.toFixed(1) })}</span>
                   <span className={active ? 'text-blue-600 font-semibold' : 'text-slate-400'}>
-                    {active ? '已选中' : drive.fileSystem || 'NTFS'}
+                    {active ? t('common.selected') : drive.fileSystem || t('common.ntfs')}
                   </span>
                 </div>
               </button>

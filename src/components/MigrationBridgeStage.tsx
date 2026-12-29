@@ -1,5 +1,6 @@
 import { motion } from 'motion/react'
 import { CheckCircle2, Folder, HardDrive, Link2, ShieldAlert } from 'lucide-react'
+import { useI18n } from '../i18n'
 import type { MigrationProgress, PathClassification } from '../types'
 import { basename, formatBytes } from '../utils/format'
 
@@ -23,6 +24,7 @@ export function MigrationBridgeStage({
   progress,
   targetFreeBytes,
 }: MigrationBridgeStageProps) {
+  const { t } = useI18n()
   const srcDrive = sourcePath.trim().slice(0, 2).toUpperCase() || 'C:'
   const dstDrive = targetPath.trim().slice(0, 2).toUpperCase() || 'D:'
   const isForbidden = classification?.level === 'forbidden'
@@ -48,7 +50,7 @@ export function MigrationBridgeStage({
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
               <HardDrive className="w-4 h-4 text-blue-500" />
-              源盘 ({srcDrive})
+              {t('bridge.sourceDrive', { drive: srcDrive })}
             </span>
             {classification && (
               <span
@@ -71,10 +73,12 @@ export function MigrationBridgeStage({
           </div>
           <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white truncate">
             <Folder className="w-4 h-4 text-amber-500 shrink-0" />
-            <span className="truncate">{sourcePath ? basename(sourcePath) : '选择 C 盘大目录'}</span>
+            <span className="truncate">
+              {sourcePath ? basename(sourcePath) : t('bridge.pickSource')}
+            </span>
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-1">
-            {sourcePath || '原位置将保留透明 Junction 任意门'}
+            {sourcePath || t('bridge.sourceHint')}
           </div>
         </div>
 
@@ -135,10 +139,10 @@ export function MigrationBridgeStage({
 
           <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
             {migrating
-              ? `高速搬运 ${pct.toFixed(0)}%`
+              ? t('bridge.transferring', { pct: pct.toFixed(0) })
               : isForbidden
-                ? '安全策略已拦截'
-                : 'NTFS Junction 透明联接'}
+                ? t('bridge.blocked')
+                : t('bridge.junctionLink')}
           </span>
         </div>
 
@@ -147,20 +151,22 @@ export function MigrationBridgeStage({
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
               <HardDrive className="w-4 h-4 text-emerald-500" />
-              目标盘 ({dstDrive})
+              {t('bridge.targetDrive', { drive: dstDrive })}
             </span>
             {typeof targetFreeBytes === 'number' && targetFreeBytes > 0 && (
               <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 tabular-nums">
-                可用 {formatBytes(targetFreeBytes)}
+                {t('bridge.freeSpace', { size: formatBytes(targetFreeBytes) })}
               </span>
             )}
           </div>
           <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white truncate">
             <Folder className="w-4 h-4 text-emerald-500 shrink-0" />
-            <span className="truncate">{targetPath ? basename(targetPath) : '等待指定目标位置'}</span>
+            <span className="truncate">
+              {targetPath ? basename(targetPath) : t('bridge.pickTarget')}
+            </span>
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-1">
-            {targetPath || '数据将真实存储于此，释放 C 盘空间'}
+            {targetPath || t('bridge.targetHint')}
           </div>
         </div>
       </div>

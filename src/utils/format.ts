@@ -16,10 +16,10 @@ export function formatBytes(bytes: number): string {
 /**
  * 格式化 ISO 时间为本地简短时间字符串
  */
-export function formatDateTime(iso: string): string {
+export function formatDateTime(iso: string, localeTag = 'zh-CN'): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return iso
-  return date.toLocaleString('zh-CN', {
+  return date.toLocaleString(localeTag, {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',

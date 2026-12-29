@@ -23,6 +23,7 @@ import type {
 import { basename, formatBytes } from '../utils/format'
 import { ScanBeam, ShimmerButton, SpotlightCard } from '../components/MotionPrimitives'
 import { MigrationBridgeStage } from '../components/MigrationBridgeStage'
+import { useI18n } from '../i18n'
 
 interface MigratePageProps {
   drives: DriveSummary[]
@@ -42,6 +43,8 @@ interface MigratePageProps {
   onCancelMigrate: (sourcePath: string) => void
 }
 
+const CATEGORY_ALL = '__all__'
+
 /**
  * 目录迁移（双盘粒子传送舞台 + 29 项精选大目录 Bento 卡片）
  */
@@ -57,13 +60,14 @@ export function MigratePage({
   onStartMigrate,
   onCancelMigrate,
 }: MigratePageProps) {
+  const { t } = useI18n()
   const nonSystemDrive = drives.find((d) => !d.root.toUpperCase().startsWith('C:'))?.root || 'D:\\'
   const [sourcePath, setSourcePath] = useState(initialSource)
   const [targetPath, setTargetPath] = useState(() =>
     initialSource ? `${nonSystemDrive}RoomClear\\${basename(initialSource)}` : '',
   )
   const [label, setLabel] = useState('')
-  const [activeCategory, setActiveCategory] = useState('全部')
+  const [activeCategory, setActiveCategory] = useState(CATEGORY_ALL)
   const [keepBackup, setKeepBackup] = useState(true)
   const [checking, setChecking] = useState(false)
   const [report, setReport] = useState<PrecheckReport | null>(null)
@@ -98,18 +102,25 @@ export function MigratePage({
   }, [drives, targetPath])
 
   const categories = useMemo(() => {
-    const set = new Set<string>(['全部'])
+    const set = new Set<string>([CATEGORY_ALL])
     for (const p of presets) set.add(p.category)
     return Array.from(set)
   }, [presets])
 
   const filteredPresets = useMemo(
-    () => (activeCategory === '全部' ? presets : presets.filter((p) => p.category === activeCategory)),
+    () =>
+      activeCategory === CATEGORY_ALL
+        ? presets
+        : presets.filter((p) => p.category === activeCategory),
     [presets, activeCategory],
   )
 
   const pickSource = async () => {
-    const picked = await open({ directory: true, multiple: false, title: '选择要从 C 盘迁出的目录' })
+    const picked = await open({
+      directory: true,
+      multiple: false,
+      title: t('migrate.pickSourceTitle'),
+    })
     if (typeof picked === 'string') {
       setSourcePath(picked)
       setTargetPath(`${nonSystemDrive}RoomClear\\${basename(picked)}`)
@@ -118,7 +129,11 @@ export function MigratePage({
   }
 
   const pickTarget = async () => {
-    const picked = await open({ directory: true, multiple: false, title: '选择目标盘父目录' })
+    const picked = await open({
+      directory: true,
+      multiple: false,
+      title: t('migrate.pickTargetTitle'),
+    })
     if (typeof picked === 'string') {
       const name = sourcePath ? basename(sourcePath) : 'MigratedData'
       setTargetPath(`${picked.replace(/[\\/]+$/, '')}\\${name}`)
@@ -136,7 +151,7 @@ export function MigratePage({
 
   const handlePrecheck = async () => {
     if (!sourcePath.trim() || !targetPath.trim()) {
-      setErrorMsg('请先填写源目录和目标目录')
+      setErrorMsg(t('migrate.fillPaths'))
       return
     }
     setErrorMsg(null)
@@ -191,7 +206,7 @@ export function MigratePage({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           <div>
             <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-              源目录（C 盘迁出）
+              {t('migrate.sourceLabel')}
             </label>
             <div className="flex gap-2">
               <input
@@ -201,7 +216,7 @@ export function MigratePage({
                   setSourcePath(e.target.value)
                   setReport(null)
                 }}
-                placeholder="点下方精选卡片自动填入，或手动浏览"
+                placeholder={t('migrate.sourcePlaceholder')}
                 className="flex-1 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
               <button
@@ -210,14 +225,14 @@ export function MigratePage({
                 className="inline-flex items-center gap-1 rounded-full border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer shrink-0"
               >
                 <FolderOpen className="w-3.5 h-3.5" />
-                浏览
+                {t('common.browse')}
               </button>
             </div>
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-              目标目录（空间更大的盘）
+              {t('migrate.targetLabel')}
             </label>
             <div className="flex gap-2">
               <input
@@ -227,7 +242,7 @@ export function MigratePage({
                   setTargetPath(e.target.value)
                   setReport(null)
                 }}
-                placeholder="例如：D:\RoomClear\WeChat Files"
+                placeholder={t('migrate.targetPlaceholder')}
                 className="flex-1 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
               <button
@@ -236,7 +251,7 @@ export function MigratePage({
                 className="inline-flex items-center gap-1 rounded-full border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer shrink-0"
               >
                 <FolderOpen className="w-3.5 h-3.5" />
-                选择
+                {t('common.select')}
               </button>
             </div>
           </div>
@@ -274,7 +289,7 @@ export function MigratePage({
               onChange={(e) => setKeepBackup(e.target.checked)}
               className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-blue-600 focus:ring-blue-500"
             />
-            <span>暂留 C 盘备份（验证软件运行正常后再一键清除释放空间）</span>
+            <span>{t('migrate.keepBackup')}</span>
           </label>
 
           <ShimmerButton
@@ -283,7 +298,7 @@ export function MigratePage({
             className="py-2 px-4 text-xs"
           >
             <ShieldCheck className="w-4 h-4" />
-            {checking ? '正在安全预检…' : '执行安全预检'}
+            {checking ? t('migrate.prechecking') : t('migrate.doPrecheck')}
           </ShimmerButton>
         </div>
 
@@ -312,12 +327,15 @@ export function MigratePage({
                 <XCircle className="w-5 h-5 text-rose-500" />
               )}
               <span className="font-bold text-sm text-slate-900 dark:text-white">
-                {report.canProceed ? '预检通过，可安全启动原子迁移' : '预检未通过，已安全拦截'}
+                {report.canProceed ? t('migrate.precheckPass') : t('migrate.precheckFail')}
               </span>
             </div>
             <div className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
-              待迁移 <strong>{formatBytes(report.sizeBytes)}</strong>（{report.fileCount} 文件） ·
-              目标可用 {formatBytes(report.targetFreeBytes)}
+              {t('migrate.pendingMigrate', {
+                size: formatBytes(report.sizeBytes),
+                files: report.fileCount,
+                free: formatBytes(report.targetFreeBytes),
+              })}
             </div>
           </div>
 
@@ -355,7 +373,7 @@ export function MigratePage({
             <div className="flex justify-end">
               <ShimmerButton variant="emerald" disabled={migrating} onClick={handleStart}>
                 <Play className="w-4 h-4" />
-                开始原子迁移并建立连接
+                {t('migrate.startAtomic')}
               </ShimmerButton>
             </div>
           )}
@@ -367,19 +385,19 @@ export function MigratePage({
         <div className="rounded-2xl border border-cyan-500/35 bg-cyan-500/10 p-5 space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-sm font-semibold text-cyan-900 dark:text-cyan-200">
-              正在搬运并校验文件完整性… ({pct.toFixed(1)}%)
+              {t('migrate.migrating', { pct: pct.toFixed(1) })}
             </span>
             <button
               type="button"
               onClick={() => onCancelMigrate(sourcePath)}
               className="text-xs px-3 py-1 rounded-full border border-cyan-400/40 bg-white/80 dark:bg-slate-900/60 text-cyan-800 dark:text-cyan-200 cursor-pointer"
             >
-              取消迁移
+              {t('migrate.cancelMigrate')}
             </button>
           </div>
           <ScanBeam active progress={pct} />
           <div className="flex justify-between text-[11px] text-cyan-700 dark:text-cyan-300 truncate gap-4">
-            <span className="truncate">{progress.currentFile || '正在校验目录…'}</span>
+            <span className="truncate">{progress.currentFile || t('migrate.verifyingDir')}</span>
             <span className="shrink-0 tabular-nums">
               {formatBytes(progress.copiedBytes)} / {formatBytes(progress.totalBytes)}
             </span>
@@ -392,10 +410,10 @@ export function MigratePage({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-              精选高频大目录（已按实际占用排序）
+              {t('migrate.presetsTitle')}
             </h2>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-              点击任意绿色卡片即可自动装填到上方传送舞台，无需手动寻找路径。
+              {t('migrate.presetsHint')}
             </p>
           </div>
           <button
@@ -405,7 +423,7 @@ export function MigratePage({
             className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 disabled:opacity-50 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${measuringPresets ? 'animate-spin' : ''}`} />
-            {measuringPresets ? '测算体积中…' : '刷新体积'}
+            {measuringPresets ? t('migrate.measuring') : t('migrate.refreshSizes')}
           </button>
         </div>
 
@@ -421,7 +439,7 @@ export function MigratePage({
                   : 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/15'
               }`}
             >
-              {cat}
+              {cat === CATEGORY_ALL ? t('migrate.categoryAll') : cat}
             </button>
           ))}
         </div>
@@ -471,14 +489,14 @@ export function MigratePage({
                     }`}
                   >
                     {!p.exists
-                      ? '未检测到'
+                      ? t('migrate.notFound')
                       : p.isAlreadyMigrated
-                        ? '已迁移'
+                        ? t('migrate.alreadyMigrated')
                         : p.riskLevel === 'forbidden'
-                          ? '官方迁移'
+                          ? t('migrate.officialMigrate')
                           : p.riskLevel === 'recommended'
-                            ? '安全推荐'
-                            : '谨慎'}
+                            ? t('migrate.recommended')
+                            : t('migrate.caution')}
                   </span>
                 </div>
 
@@ -489,7 +507,7 @@ export function MigratePage({
                       {p.sizeBytes > 0
                         ? formatBytes(p.sizeBytes)
                         : measuringPresets
-                          ? '计算中…'
+                          ? t('migrate.calculating')
                           : '0 B'}
                     </span>
                   </div>

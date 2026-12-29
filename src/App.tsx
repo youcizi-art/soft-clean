@@ -32,6 +32,7 @@ import { formatBytes } from './utils/format'
 import { SecurityPage } from './pages/SecurityPage'
 import { useSecurityScan } from './hooks/useSecurityScan'
 import { FloatingTitleBar } from './components/FloatingTitleBar'
+import { LanguageSwitcher } from './components/LanguageSwitcher'
 import {
   BrandShieldLogo,
   Broom3DIcon,
@@ -39,12 +40,14 @@ import {
   MapPin3DIcon,
   Shield3DIcon,
 } from './components/ModuleIcons'
+import { useI18n } from './i18n'
 
 export type TabKey = 'cleanup' | 'spacemap' | 'migrate' | 'security'
 
 export default function App() {
+  const { t, localeTag } = useI18n()
   const [tab, setTab] = useState<TabKey>('cleanup')
-  const [lastScanTime, setLastScanTime] = useState<string>('尚未扫描')
+  const [lastScanAt, setLastScanAt] = useState<Date | null>(null)
 
   const [drives, setDrives] = useState<DriveSummary[]>([])
   const [isAdmin, setIsAdmin] = useState(false)
@@ -134,9 +137,9 @@ export default function App() {
       setRecoveryTasks(recoveries)
       void refreshPresetSizes()
     } catch (err) {
-      showToast(`初始化数据失败：${String(err)}`)
+      showToast(t('toast.initFailed', { error: String(err) }))
     }
-  }, [refreshPresetSizes, showToast])
+  }, [refreshPresetSizes, showToast, t])
 
   useEffect(() => {
     void loadBaseData()
@@ -164,7 +167,8 @@ export default function App() {
     setScanningCleanup(true)
     try {
       const res = await invoke<CleanupCategory[]>('scan_cleanup', { driveRoot: targetDrive })
-      const nowStr = new Date().toLocaleTimeString('zh-CN', {
+      const scannedAtDate = new Date()
+      const nowStr = scannedAtDate.toLocaleTimeString(localeTag, {
         hour: '2-digit',
         minute: '2-digit',
       })
@@ -172,13 +176,13 @@ export default function App() {
         ...prev,
         [scopeKey]: {
           categories: res,
-          scannedAt: `今天 ${nowStr}`,
+          scannedAt: t('common.todayAt', { time: nowStr }),
           cleanResult: null,
         },
       }))
-      setLastScanTime(`今天 ${nowStr}`)
+      setLastScanAt(scannedAtDate)
     } catch (err) {
-      showToast(`扫描失败：${String(err)}`)
+      showToast(t('toast.scanFailed', { error: String(err) }))
     } finally {
       setScanningCleanup(false)
       setCleanupProgress(null)
@@ -203,7 +207,7 @@ export default function App() {
         invoke<DriveSummary[]>('list_drives'),
         invoke<CleanupCategory[]>('scan_cleanup', { driveRoot: targetDrive }),
       ])
-      const nowStr = new Date().toLocaleTimeString('zh-CN', {
+      const nowStr = new Date().toLocaleTimeString(localeTag, {
         hour: '2-digit',
         minute: '2-digit',
       })
@@ -212,12 +216,12 @@ export default function App() {
         ...prev,
         [scopeKey]: {
           categories: newCats,
-          scannedAt: `今天 ${nowStr}`,
+          scannedAt: t('common.todayAt', { time: nowStr }),
           cleanResult: res,
         },
       }))
     } catch (err) {
-      showToast(`清理失败：${String(err)}`)
+      showToast(t('toast.cleanFailed', { error: String(err) }))
     } finally {
       setCleaning(false)
     }
@@ -227,7 +231,7 @@ export default function App() {
     try {
       await invoke('restart_as_admin')
     } catch (err) {
-      showToast(`提权重启失败：${String(err)}`)
+      showToast(t('toast.restartAdminFailed', { error: String(err) }))
     }
   }
 
@@ -235,13 +239,13 @@ export default function App() {
     try {
       const ok = await invoke<boolean>('set_hibernation', { enable: false })
       if (ok) {
-        showToast('已请求关闭休眠，请稍后刷新查看空间变化')
+        showToast(t('toast.hibernationDisabled'))
         window.setTimeout(() => void handleScanCleanup(), 1500)
       } else {
-        showToast('管理员授权已取消')
+        showToast(t('toast.adminCancelled'))
       }
     } catch (err) {
-      showToast(`关闭休眠失败：${String(err)}`)
+      showToast(t('toast.hibernationFailed', { error: String(err) }))
     }
   }
 
@@ -249,7 +253,7 @@ export default function App() {
     try {
       await invoke('open_windows_disk_cleanup')
     } catch (err) {
-      showToast(`打开磁盘清理失败：${String(err)}`)
+      showToast(t('toast.diskCleanupFailed', { error: String(err) }))
     }
   }
 
@@ -257,7 +261,7 @@ export default function App() {
     try {
       await invoke('open_steam_uninstall', { appId })
     } catch (err) {
-      showToast(`唤起 Steam 卸载失败：${String(err)}`)
+      showToast(t('toast.steamUninstallFailed', { error: String(err) }))
     }
   }
 
@@ -265,7 +269,7 @@ export default function App() {
     try {
       await invoke('reveal_in_explorer', { path })
     } catch (err) {
-      showToast(`定位文件失败：${String(err)}`)
+      showToast(t('toast.revealFailed', { error: String(err) }))
     }
   }
 
@@ -273,7 +277,7 @@ export default function App() {
     try {
       await invoke('open_directory', { path })
     } catch (err) {
-      showToast(`打开目录失败：${String(err)}`)
+      showToast(t('toast.openDirFailed', { error: String(err) }))
     }
   }
 
@@ -281,7 +285,7 @@ export default function App() {
     setScanningSpaceDrive(root)
     try {
       const res = await invoke<SpaceScanResult>('scan_space_map', { root })
-      const scannedAt = new Date().toLocaleTimeString('zh-CN', {
+      const scannedAt = new Date().toLocaleTimeString(localeTag, {
         hour: '2-digit',
         minute: '2-digit',
         second: '2-digit',
@@ -291,7 +295,7 @@ export default function App() {
         [root]: { result: res, scannedAt },
       }))
     } catch (err) {
-      showToast(`空间扫描失败：${String(err)}`)
+      showToast(t('toast.spaceScanFailed', { error: String(err) }))
     } finally {
       setScanningSpaceDrive((cur) => (cur === root ? null : cur))
     }
@@ -311,7 +315,7 @@ export default function App() {
     try {
       await invoke<MigrationRecord>('start_migration', params)
       await loadBaseData()
-      showToast('目录迁移并建立连接成功！')
+      showToast(t('toast.migrateSuccess'))
       setMigrateSubview('manage')
       setTab('migrate')
     } finally {
@@ -332,11 +336,11 @@ export default function App() {
       await loadBaseData()
       showToast(
         freed > 0
-          ? `已成功释放 C 盘 ${formatBytes(freed)} 空间！`
-          : '已清理旧副本并更新状态',
+          ? t('toast.freeSpaceSuccess', { size: formatBytes(freed) })
+          : t('toast.freeSpaceCleaned'),
       )
     } catch (err) {
-      showToast(`释放空间失败：${String(err)}`)
+      showToast(t('toast.freeSpaceFailed', { error: String(err) }))
     } finally {
       setActiveMigrationOp(null)
       setMigrationOpProgress(null)
@@ -349,9 +353,9 @@ export default function App() {
     try {
       await invoke('restore_migration', { id: record.id, deleteTarget: true })
       await loadBaseData()
-      showToast(`已将「${record.label}」完整还原回 C 盘`)
+      showToast(t('toast.restoreSuccess', { label: record.label }))
     } catch (err) {
-      showToast(`还原失败：${String(err)}`)
+      showToast(t('toast.restoreFailed', { error: String(err) }))
     } finally {
       setActiveMigrationOp(null)
       setMigrationOpProgress(null)
@@ -369,11 +373,11 @@ export default function App() {
       setHasScannedExternal(true)
       showToast(
         list.length > 0
-          ? `发现 ${list.length} 个外部构建的连接`
-          : '未发现其他方式构建的跨盘连接',
+          ? t('toast.externalFound', { count: list.length })
+          : t('toast.externalNone'),
       )
     } catch (err) {
-      showToast(`扫描连接失败：${String(err)}`)
+      showToast(t('toast.externalScanFailed', { error: String(err) }))
     } finally {
       setScanningExternal(false)
     }
@@ -390,9 +394,9 @@ export default function App() {
         prev.filter((item) => item.sourcePath.toLowerCase() !== entry.sourcePath.toLowerCase()),
       )
       await loadBaseData()
-      showToast(`已将「${entry.label}」纳入 RoomClear 托管`)
+      showToast(t('toast.adoptSuccess', { label: entry.label }))
     } catch (err) {
-      showToast(`纳入托管失败：${String(err)}`)
+      showToast(t('toast.adoptFailed', { error: String(err) }))
     } finally {
       setAdoptingPath(null)
     }
@@ -402,11 +406,20 @@ export default function App() {
     try {
       await invoke('recover_task', { taskId, action })
       await loadBaseData()
-      showToast(action === 'rollback' ? '已安全回滚未完成任务' : '已继续完成中断任务')
+      showToast(action === 'rollback' ? t('toast.recoverRollback') : t('toast.recoverFinish'))
     } catch (err) {
-      showToast(`恢复操作失败：${String(err)}`)
+      showToast(t('toast.recoverFailed', { error: String(err) }))
     }
   }
+
+  const lastScanTime = lastScanAt
+    ? t('common.todayAt', {
+        time: lastScanAt.toLocaleTimeString(localeTag, {
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+      })
+    : t('common.neverScanned')
 
   const navItems: {
     key: TabKey
@@ -419,24 +432,24 @@ export default function App() {
   }[] = [
     {
       key: 'cleanup',
-      label: '空间清理',
-      subtitle: '清理系统垃圾文件',
+      label: t('nav.cleanup'),
+      subtitle: t('nav.cleanupSub'),
       icon: <Broom3DIcon className="w-9 h-9" />,
       gradient: 'from-[#e9f2ff] via-[#f1f6ff] to-[#e4efff]',
       arrowBg: 'bg-blue-500/85',
     },
     {
       key: 'spacemap',
-      label: '空间地图',
-      subtitle: '查看磁盘空间分布',
+      label: t('nav.spaceMap'),
+      subtitle: t('nav.spaceMapSub'),
       icon: <MapPin3DIcon className="w-9 h-9" />,
       gradient: 'from-[#e6faf6] via-[#effcf9] to-[#dcf7f0]',
       arrowBg: 'bg-teal-500/85',
     },
     {
       key: 'migrate',
-      label: '目录迁移',
-      subtitle: '迁移与台账管理',
+      label: t('nav.migrate'),
+      subtitle: t('nav.migrateSub'),
       icon: <Folder3DIcon className="w-9 h-9" />,
       gradient: 'from-[#efeeff] via-[#f4f3ff] to-[#e7e5ff]',
       arrowBg: 'bg-indigo-500/85',
@@ -444,8 +457,8 @@ export default function App() {
     },
     {
       key: 'security',
-      label: '安全扫描',
-      subtitle: '全面检测安全风险',
+      label: t('nav.security'),
+      subtitle: t('nav.securitySub'),
       icon: <Shield3DIcon className="w-9 h-9" />,
       gradient: 'from-[#fff3e6] via-[#fff7ef] to-[#ffebd6]',
       arrowBg: 'bg-orange-400/90',
@@ -471,7 +484,7 @@ export default function App() {
         onOpenSecurity={() => setTab('security')}
         onRefreshAll={() => {
           void loadBaseData()
-          showToast('已刷新磁盘与系统状态')
+          showToast(t('toast.refreshed'))
         }}
       />
 
@@ -487,10 +500,10 @@ export default function App() {
               <BrandShieldLogo className="w-9 h-9 shrink-0 rounded-xl drop-shadow-sm" />
               <div className="leading-tight">
                 <div className="text-[17px] font-extrabold tracking-tight text-slate-800">
-                  电脑管家
+                  {t('brand.name')}
                 </div>
                 <div className="text-[10px] font-medium text-blue-500/80 tracking-wide">
-                  RoomClear
+                  {t('brand.product')}
                 </div>
               </div>
             </div>
@@ -546,20 +559,23 @@ export default function App() {
             </nav>
           </div>
 
-          <div
-            onClick={() => setTab('cleanup')}
-            className="relative overflow-hidden rounded-2xl border border-blue-100 bg-gradient-to-br from-[#eef5ff] via-[#e4f0ff] to-[#dff5ff] p-3.5 cursor-pointer group hover:shadow-md hover:shadow-blue-200/50 transition-all"
-          >
-            <div className="flex items-center gap-2.5 relative z-10">
-              <div className="w-8 h-8 rounded-full bg-white/90 text-blue-600 flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
-                <Rocket className="w-4 h-4" />
+          <div className="space-y-2.5">
+            <LanguageSwitcher />
+            <div
+              onClick={() => setTab('cleanup')}
+              className="relative overflow-hidden rounded-2xl border border-blue-100 bg-gradient-to-br from-[#eef5ff] via-[#e4f0ff] to-[#dff5ff] p-3.5 cursor-pointer group hover:shadow-md hover:shadow-blue-200/50 transition-all"
+            >
+              <div className="flex items-center gap-2.5 relative z-10">
+                <div className="w-8 h-8 rounded-full bg-white/90 text-blue-600 flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+                  <Rocket className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-slate-800">{t('nav.smoother')}</div>
+                  <div className="text-[10px] text-slate-500">{t('nav.startHere')}</div>
+                </div>
               </div>
-              <div>
-                <div className="text-xs font-bold text-slate-800">电脑更流畅</div>
-                <div className="text-[10px] text-slate-500">从这里开始</div>
-              </div>
+              <div className="pointer-events-none absolute -bottom-3 -right-3 w-16 h-16 rounded-full bg-gradient-to-tr from-cyan-300/40 to-blue-400/30 blur-md" />
             </div>
-            <div className="pointer-events-none absolute -bottom-3 -right-3 w-16 h-16 rounded-full bg-gradient-to-tr from-cyan-300/40 to-blue-400/30 blur-md" />
           </div>
         </aside>
 
@@ -574,8 +590,11 @@ export default function App() {
                 <div className="flex items-center gap-2.5 text-xs text-amber-900">
                   <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                   <span>
-                    检测到上次未完成的迁移任务：<strong>{task.label}</strong>（{task.sourcePath}），
-                    状态：{task.state}
+                    {t('recovery.detected', {
+                      label: task.label,
+                      path: task.sourcePath,
+                      state: task.state,
+                    })}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -584,14 +603,14 @@ export default function App() {
                     onClick={() => void handleRecover(task.taskId, 'rollback')}
                     className="text-xs px-3 py-1 rounded-full border border-amber-300 bg-white text-amber-900 hover:bg-amber-100 cursor-pointer"
                   >
-                    回滚恢复
+                    {t('recovery.rollback')}
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleRecover(task.taskId, 'finish')}
                     className="text-xs px-3 py-1 rounded-full bg-amber-600 text-white hover:bg-amber-700 cursor-pointer"
                   >
-                    继续完成
+                    {t('recovery.continue')}
                   </button>
                 </div>
               </div>
@@ -719,20 +738,20 @@ export default function App() {
         <div className="flex items-center gap-2.5">
           <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700">
             <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-            电脑状态良好
+            {t('status.good')}
           </span>
           <span className="text-slate-300">|</span>
-          <span className="text-slate-500">上次扫描：{lastScanTime}</span>
+          <span className="text-slate-500">{t('status.lastScan', { time: lastScanTime })}</span>
         </div>
 
         <div className="flex items-center gap-5">
           <span className="inline-flex items-center gap-1.5 text-slate-600">
             <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
-            实时防护已开启
+            {t('status.realtimeProtection')}
           </span>
           <span className="inline-flex items-center gap-1.5 text-slate-600">
             <Clock className="w-3.5 h-3.5 text-blue-600" />
-            句柄安全防误删已开启
+            {t('status.handleGuard')}
           </span>
         </div>
       </footer>

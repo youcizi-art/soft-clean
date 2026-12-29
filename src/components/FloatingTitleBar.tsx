@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { Bell, Copy, Menu, Minus, Square, X } from 'lucide-react'
+import { useI18n } from '../i18n'
 
 interface FloatingTitleBarProps {
   onOpenSecurity?: () => void
@@ -19,6 +20,7 @@ export function FloatingTitleBar({
   onRefreshAll,
   alertCount = 0,
 }: FloatingTitleBarProps) {
+  const { t } = useI18n()
   const [maximized, setMaximized] = useState(false)
 
   useEffect(() => {
@@ -60,7 +62,7 @@ export function FloatingTitleBar({
         <button
           type="button"
           onClick={onOpenSecurity}
-          title="安全提醒与隔离区"
+          title={t('titleBar.securityAlerts')}
           className="relative w-8 h-8 rounded-full flex items-center justify-center text-slate-600 hover:bg-white/60 hover:text-blue-600 transition-colors cursor-pointer"
         >
           <Bell className="w-4 h-4 stroke-[1.8]" />
@@ -72,7 +74,7 @@ export function FloatingTitleBar({
         <button
           type="button"
           onClick={onRefreshAll}
-          title="刷新全部磁盘与状态"
+          title={t('titleBar.refreshAll')}
           className="w-8 h-8 rounded-full flex items-center justify-center text-slate-600 hover:bg-white/60 hover:text-blue-600 transition-colors cursor-pointer"
         >
           <Menu className="w-4 h-4 stroke-[1.8]" />
@@ -83,7 +85,7 @@ export function FloatingTitleBar({
         <button
           type="button"
           onClick={handleMinimize}
-          title="最小化"
+          title={t('titleBar.minimize')}
           className="w-8 h-8 rounded-full flex items-center justify-center text-slate-600 hover:bg-white/70 hover:text-slate-900 transition-colors cursor-pointer"
         >
           <Minus className="w-4 h-4 stroke-[1.8]" />
@@ -92,7 +94,7 @@ export function FloatingTitleBar({
         <button
           type="button"
           onClick={() => void handleToggleMaximize()}
-          title={maximized ? '还原窗口' : '最大化'}
+          title={maximized ? t('titleBar.restore') : t('titleBar.maximize')}
           className="w-8 h-8 rounded-full flex items-center justify-center text-slate-600 hover:bg-white/70 hover:text-slate-900 transition-colors cursor-pointer"
         >
           {maximized ? (
@@ -105,7 +107,7 @@ export function FloatingTitleBar({
         <button
           type="button"
           onClick={handleClose}
-          title="关闭"
+          title={t('titleBar.close')}
           className="w-8 h-8 rounded-full flex items-center justify-center text-slate-600 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer"
         >
           <X className="w-4 h-4 stroke-[1.8]" />

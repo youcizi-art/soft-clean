@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import {
   AlertTriangle,
@@ -22,6 +22,7 @@ import type {
 } from '../types'
 import { formatBytes, formatDateTime } from '../utils/format'
 import { CountUp, ScanBeam, SpotlightCard } from '../components/MotionPrimitives'
+import { useI18n } from '../i18n'
 
 export interface ActiveMigrationOp {
   id: string
@@ -47,33 +48,6 @@ interface MigrationsPageProps {
   onRestore: (record: MigrationRecord) => void
 }
 
-const STATUS_META: Record<MigrationStatus, { label: string; className: string }> = {
-  healthy: {
-    label: '运行正常',
-    className: 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30',
-  },
-  has_backup: {
-    label: '待释放 C 盘空间',
-    className: 'bg-blue-500/15 text-blue-700 border-blue-500/30',
-  },
-  target_missing: {
-    label: '死链（目标缺失）',
-    className: 'bg-rose-500/15 text-rose-700 border-rose-500/30',
-  },
-  volume_offline: {
-    label: '目标盘离线',
-    className: 'bg-amber-500/15 text-amber-700 border-amber-500/30',
-  },
-  link_missing: {
-    label: '原链接丢失',
-    className: 'bg-amber-500/15 text-amber-700 border-amber-500/30',
-  },
-  target_mismatch: {
-    label: '指向被修改',
-    className: 'bg-rose-500/15 text-rose-700 border-rose-500/30',
-  },
-}
-
 /**
  * 已迁移连接台账与外部连接发现管理页面
  */
@@ -94,9 +68,40 @@ export function MigrationsPage({
   onFreeSpace,
   onRestore,
 }: MigrationsPageProps) {
+  const { t, localeTag } = useI18n()
   const [activeTab, setActiveTab] = useState<'managed' | 'external'>('managed')
   const [confirmFreeRecord, setConfirmFreeRecord] = useState<MigrationRecord | null>(null)
   const [confirmRestoreRecord, setConfirmRestoreRecord] = useState<MigrationRecord | null>(null)
+
+  const statusMeta = useMemo(
+    (): Record<MigrationStatus, { label: string; className: string }> => ({
+      healthy: {
+        label: t('migrations.statusHealthy'),
+        className: 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30',
+      },
+      has_backup: {
+        label: t('migrations.statusHasBackup'),
+        className: 'bg-blue-500/15 text-blue-700 border-blue-500/30',
+      },
+      target_missing: {
+        label: t('migrations.statusTargetMissing'),
+        className: 'bg-rose-500/15 text-rose-700 border-rose-500/30',
+      },
+      volume_offline: {
+        label: t('migrations.statusVolumeOffline'),
+        className: 'bg-amber-500/15 text-amber-700 border-amber-500/30',
+      },
+      link_missing: {
+        label: t('migrations.statusLinkMissing'),
+        className: 'bg-amber-500/15 text-amber-700 border-amber-500/30',
+      },
+      target_mismatch: {
+        label: t('migrations.statusTargetMismatch'),
+        className: 'bg-rose-500/15 text-rose-700 border-rose-500/30',
+      },
+    }),
+    [t],
+  )
 
   const totalSaved = records.reduce((acc, r) => acc + r.sizeBytes, 0)
   const pendingFreeBytes = records
@@ -120,9 +125,7 @@ export function MigrationsPage({
       {/* 顶部累计减负汇总卡片 */}
       <div className="flex items-center justify-between flex-wrap gap-4 rounded-3xl border border-white/90 bg-white/85 backdrop-blur-xl p-6 shadow-[0_12px_36px_-18px_rgba(37,99,235,0.22)]">
         <div>
-          <div className="text-xs font-medium text-slate-500">
-            累计已通过连接为 C 盘转移数据
-          </div>
+          <div className="text-xs font-medium text-slate-500">{t('migrations.transferred')}</div>
           <div className="flex items-baseline gap-3 mt-1 flex-wrap">
             <CountUp
               value={totalSaved}
@@ -130,11 +133,11 @@ export function MigrationsPage({
               className="text-4xl font-extrabold text-slate-900 tabular-nums"
             />
             <span className="text-xs text-slate-500">
-              共 {records.length} 条托管联接
+              {t('migrations.managedCount', { count: records.length })}
             </span>
             {pendingFreeBytes > 0 && (
               <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                另有 {formatBytes(pendingFreeBytes)} 旧副本待点击释放
+                {t('migrations.pendingFree', { size: formatBytes(pendingFreeBytes) })}
               </span>
             )}
           </div>
@@ -151,7 +154,7 @@ export function MigrationsPage({
             ) : (
               <Radar className="w-3.5 h-3.5" />
             )}
-            {scanningExternal ? '正在扫描连接…' : '扫描连接'}
+            {scanningExternal ? t('migrations.scanningLinks') : t('migrations.scanLinks')}
           </button>
           <button
             type="button"
@@ -160,7 +163,7 @@ export function MigrationsPage({
             className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            刷新状态
+            {t('migrations.refreshStatus')}
           </button>
         </div>
       </div>
@@ -177,7 +180,7 @@ export function MigrationsPage({
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            RoomClear 托管 ({records.length})
+            {t('migrations.managedTab', { count: records.length })}
           </button>
           <button
             type="button"
@@ -188,7 +191,7 @@ export function MigrationsPage({
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            外部连接发现 ({externalLinks.length})
+            {t('migrations.externalTab', { count: externalLinks.length })}
           </button>
         </div>
 
@@ -201,7 +204,7 @@ export function MigrationsPage({
               onChange={(e) => triggerExternalScan(e.target.checked)}
               className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
             />
-            <span>同时显示同盘连接（默认仅显示跨盘省空间连接）</span>
+            <span>{t('migrations.includeSameDrive')}</span>
           </label>
         )}
       </div>
@@ -211,14 +214,12 @@ export function MigrationsPage({
         (records.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-slate-300 bg-white/75 py-16 text-center space-y-2">
             <Link2 className="w-9 h-9 text-slate-300 mx-auto" />
-            <p className="text-sm text-slate-500">
-              暂无托管台账，可前往“新建迁移”，或点击上方「扫描连接」纳管已有链接
-            </p>
+            <p className="text-sm text-slate-500">{t('migrations.emptyManaged')}</p>
           </div>
         ) : (
           <div className="space-y-3">
             {records.map((rec) => {
-              const meta = STATUS_META[rec.status]
+              const meta = statusMeta[rec.status]
               const isThisBusy = activeOp?.id === rec.id
               const anyBusy = Boolean(activeOp)
               return (
@@ -245,32 +246,35 @@ export function MigrationsPage({
                         </span>
                       </div>
                       <div className="flex items-center gap-1 text-xs text-slate-500 min-w-0">
-                        <span className="shrink-0">原位置：</span>
+                        <span className="shrink-0">{t('migrations.originalPath')}</span>
                         <button
                           type="button"
                           onClick={() => onOpenDirectory(rec.sourcePath)}
-                          title={`点击打开目录：${rec.sourcePath}`}
+                          title={t('migrations.openDirTitle', { path: rec.sourcePath })}
                           className="min-w-0 truncate text-left text-slate-700 hover:text-blue-600 hover:underline cursor-pointer transition-colors"
                         >
                           {rec.sourcePath}
                         </button>
                       </div>
                       <div className="flex items-center gap-1 text-xs text-slate-500 min-w-0">
-                        <span className="shrink-0">真实存储：</span>
+                        <span className="shrink-0">{t('migrations.realStorage')}</span>
                         <button
                           type="button"
                           onClick={() => onOpenDirectory(rec.targetPath)}
-                          title={`点击打开目录：${rec.targetPath}`}
+                          title={t('migrations.openDirTitle', { path: rec.targetPath })}
                           className="min-w-0 truncate text-left text-blue-600 hover:text-blue-700 hover:underline cursor-pointer transition-colors"
                         >
                           {rec.targetPath}
                         </button>
                       </div>
                       <div className="text-[11px] text-slate-400">
-                        {rec.fileCount} 个文件 · 建立于 {formatDateTime(rec.createdAt)}
+                        {t('migrations.fileMeta', {
+                          files: rec.fileCount,
+                          date: formatDateTime(rec.createdAt, localeTag),
+                        })}
                         {rec.backupPath && (
                           <span className="ml-2 text-blue-600 font-medium">
-                            · 确认软件正常后点击右侧「释放空间」即可腾出 C 盘容量
+                            {t('migrations.backupHint')}
                           </span>
                         )}
                       </div>
@@ -290,8 +294,8 @@ export function MigrationsPage({
                             <Sparkles className="w-3.5 h-3.5" />
                           )}
                           {isThisBusy && activeOp?.action === 'free_space'
-                            ? '正在释放…'
-                            : '释放空间'}
+                            ? t('migrations.freeing')
+                            : t('migrations.freeSpace')}
                         </button>
                       )}
                       <button
@@ -307,7 +311,9 @@ export function MigrationsPage({
                         ) : (
                           <Undo2 className="w-3.5 h-3.5" />
                         )}
-                        {isThisBusy && activeOp?.action === 'restore' ? '正在还原…' : '一键还原'}
+                        {isThisBusy && activeOp?.action === 'restore'
+                          ? t('migrations.restoring')
+                          : t('migrations.oneClickRestore')}
                       </button>
                     </div>
                   </div>
@@ -325,11 +331,9 @@ export function MigrationsPage({
               <Loader2 className="w-8 h-8 text-blue-600 animate-spin mx-auto" />
               <div>
                 <div className="text-sm font-bold text-slate-800">
-                  正在扫描 C 盘用户与应用目录中的外部连接…
+                  {t('migrations.scanningExternal')}
                 </div>
-                <p className="text-xs text-slate-500 mt-1">
-                  自动过滤 Windows 内置兼容链接、OneDrive 占位符与开发依赖噪音
-                </p>
+                <p className="text-xs text-slate-500 mt-1">{t('migrations.scanningExternalHint')}</p>
               </div>
               <div className="max-w-sm mx-auto">
                 <ScanBeam active />
@@ -339,12 +343,8 @@ export function MigrationsPage({
             <div className="rounded-3xl border border-dashed border-slate-300 bg-white/75 py-16 text-center space-y-3">
               <Radar className="w-9 h-9 text-sky-400 mx-auto" />
               <div>
-                <div className="text-sm font-bold text-slate-800">
-                  查找通过 `mklink` 或其他工具建立的连接
-                </div>
-                <p className="text-xs text-slate-500 mt-1">
-                  仅识别真实目录型 Junction / Symlink，可一键纳入 RoomClear 托管保护并支持还原
-                </p>
+                <div className="text-sm font-bold text-slate-800">{t('migrations.findExternal')}</div>
+                <p className="text-xs text-slate-500 mt-1">{t('migrations.findExternalHint')}</p>
               </div>
               <button
                 type="button"
@@ -352,24 +352,26 @@ export function MigrationsPage({
                 className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-sky-500 to-blue-600 px-5 py-2 text-xs font-bold text-white shadow-md shadow-blue-500/25 hover:from-sky-600 hover:to-blue-700 cursor-pointer"
               >
                 <Radar className="w-3.5 h-3.5" />
-                立即扫描连接
+                {t('migrations.scanNow')}
               </button>
             </div>
           ) : externalLinks.length === 0 ? (
             <div className="rounded-3xl border border-emerald-200/80 bg-emerald-50/50 py-14 text-center space-y-2">
               <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto" />
               <div className="text-sm font-bold text-slate-800">
-                未发现其他方式构建的{includeSameDriveLinks ? '' : '跨盘'}连接
+                {t('migrations.noneFound', {
+                  scope: includeSameDriveLinks ? '' : t('migrations.crossDriveScope'),
+                })}
               </div>
               <p className="text-xs text-slate-500">
                 {includeSameDriveLinks
-                  ? '常见用户与应用目录中未检测到未纳管的目录型 Junction 或 Symlink'
-                  : '可勾选右上角“同时显示同盘连接”扩大查看范围'}
+                  ? t('migrations.noneFoundSame')
+                  : t('migrations.noneFoundCross')}
               </p>
             </div>
           ) : (
             externalLinks.map((item) => {
-              const meta = STATUS_META[item.status]
+              const meta = statusMeta[item.status]
               const isAdopting = adoptingPath === item.sourcePath
               return (
                 <SpotlightCard
@@ -381,7 +383,9 @@ export function MigrationsPage({
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-bold text-sm text-slate-900">{item.label}</span>
                         <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold">
-                          {item.linkType === 'junction' ? '外部 Junction' : '外部 Symlink'}
+                          {item.linkType === 'junction'
+                            ? t('migrations.externalJunction')
+                            : t('migrations.externalSymlink')}
                         </span>
                         <span
                           className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
@@ -390,7 +394,9 @@ export function MigrationsPage({
                               : 'bg-slate-50 text-slate-500 border border-slate-200'
                           }`}
                         >
-                          {item.isCrossDrive ? '跨盘重定向' : '同盘链接'}
+                          {item.isCrossDrive
+                            ? t('migrations.crossRedirect')
+                            : t('migrations.sameDriveLink')}
                         </span>
                         <span
                           className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full border font-semibold ${meta.className}`}
@@ -409,22 +415,22 @@ export function MigrationsPage({
                         )}
                       </div>
                       <div className="flex items-center gap-1 text-xs text-slate-500 min-w-0">
-                        <span className="shrink-0">原位置：</span>
+                        <span className="shrink-0">{t('migrations.originalPath')}</span>
                         <button
                           type="button"
                           onClick={() => onOpenDirectory(item.sourcePath)}
-                          title={`点击打开目录：${item.sourcePath}`}
+                          title={t('migrations.openDirTitle', { path: item.sourcePath })}
                           className="min-w-0 truncate text-left text-slate-700 hover:text-blue-600 hover:underline cursor-pointer transition-colors"
                         >
                           {item.sourcePath}
                         </button>
                       </div>
                       <div className="flex items-center gap-1 text-xs text-slate-500 min-w-0">
-                        <span className="shrink-0">真实存储：</span>
+                        <span className="shrink-0">{t('migrations.realStorage')}</span>
                         <button
                           type="button"
                           onClick={() => onOpenDirectory(item.targetPath)}
-                          title={`点击打开目录：${item.targetPath}`}
+                          title={t('migrations.openDirTitle', { path: item.targetPath })}
                           className="min-w-0 truncate text-left text-blue-600 hover:text-blue-700 hover:underline cursor-pointer transition-colors"
                         >
                           {item.targetPath}
@@ -439,7 +445,7 @@ export function MigrationsPage({
                         className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
                       >
                         <FolderOpen className="w-3.5 h-3.5" />
-                        定位原位置
+                        {t('migrations.revealSource')}
                       </button>
                       {item.status === 'healthy' && (
                         <button
@@ -448,7 +454,7 @@ export function MigrationsPage({
                           className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
                         >
                           <FolderOpen className="w-3.5 h-3.5" />
-                          定位目标
+                          {t('migrations.revealTarget')}
                         </button>
                       )}
                       {item.canAdopt && (
@@ -456,7 +462,7 @@ export function MigrationsPage({
                           type="button"
                           disabled={Boolean(adoptingPath) || Boolean(activeOp)}
                           onClick={() => onAdoptExternalLink(item)}
-                          title="纳入后将在空间地图标注已迁移，并支持清理保护与一键还原回 C 盘"
+                          title={t('migrations.adoptTitle')}
                           className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#2574fc] to-[#1a5df5] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm shadow-blue-500/25 hover:from-blue-600 hover:to-blue-700 disabled:opacity-50 cursor-pointer"
                         >
                           {isAdopting ? (
@@ -464,7 +470,7 @@ export function MigrationsPage({
                           ) : (
                             <PlusCircle className="w-3.5 h-3.5" />
                           )}
-                          {isAdopting ? '正在纳管…' : '纳入托管'}
+                          {isAdopting ? t('migrations.adopting') : t('migrations.adopt')}
                         </button>
                       )}
                     </div>
@@ -498,10 +504,12 @@ export function MigrationsPage({
                   </div>
                   <div>
                     <h3 className="text-base font-extrabold text-slate-900">
-                      确认释放 C 盘空间？
+                      {t('migrations.confirmFreeTitle')}
                     </h3>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      预计立即释放 <strong>{formatBytes(confirmFreeRecord.sizeBytes)}</strong>
+                      {t('migrations.confirmFreeEstimate', {
+                        size: formatBytes(confirmFreeRecord.sizeBytes),
+                      })}
                     </p>
                   </div>
                 </div>
@@ -517,21 +525,18 @@ export function MigrationsPage({
               <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-3.5 text-xs text-amber-900 space-y-1.5 leading-relaxed">
                 <div className="font-bold flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0" />
-                  释放前请先确认：
+                  {t('migrations.confirmFreeBefore')}
                 </div>
-                <p>
-                  请先打开「<strong>{confirmFreeRecord.label}</strong>
-                  」对应的软件，确认登录状态、历史数据与功能均运行正常后再释放。
-                </p>
+                <p>{t('migrations.confirmFreeBody', { label: confirmFreeRecord.label })}</p>
               </div>
 
               <div className="rounded-xl bg-slate-50 border border-slate-100 p-3 text-[11px] text-slate-600 space-y-1">
                 <div className="truncate">
-                  <span className="text-slate-400">将删除 C 盘旧副本：</span>
+                  <span className="text-slate-400">{t('migrations.willDeleteBackup')}</span>
                   {confirmFreeRecord.backupPath}
                 </div>
                 <div className="truncate">
-                  <span className="text-slate-400">真实数据保留在：</span>
+                  <span className="text-slate-400">{t('migrations.dataKeptAt')}</span>
                   <span className="text-blue-600 font-medium">{confirmFreeRecord.targetPath}</span>
                 </div>
               </div>
@@ -542,7 +547,7 @@ export function MigrationsPage({
                   onClick={() => setConfirmFreeRecord(null)}
                   className="rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
                 >
-                  暂不释放
+                  {t('migrations.keepForNow')}
                 </button>
                 <button
                   type="button"
@@ -553,7 +558,7 @@ export function MigrationsPage({
                   }}
                   className="rounded-full bg-gradient-to-r from-[#2574fc] to-[#1a5df5] px-5 py-2 text-xs font-bold text-white shadow-md shadow-blue-500/30 hover:from-blue-600 hover:to-blue-700 cursor-pointer"
                 >
-                  软件运行正常，立即释放
+                  {t('migrations.freeNow')}
                 </button>
               </div>
             </motion.div>
@@ -582,9 +587,13 @@ export function MigrationsPage({
                     <Undo2 className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="text-base font-extrabold text-slate-900">确认一键还原回 C 盘？</h3>
+                    <h3 className="text-base font-extrabold text-slate-900">
+                      {t('migrations.confirmRestoreTitle')}
+                    </h3>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      将迁回 {formatBytes(confirmRestoreRecord.sizeBytes)} 数据并移除连接
+                      {t('migrations.confirmRestoreEstimate', {
+                        size: formatBytes(confirmRestoreRecord.sizeBytes),
+                      })}
                     </p>
                   </div>
                 </div>
@@ -598,8 +607,7 @@ export function MigrationsPage({
               </div>
 
               <p className="text-xs text-slate-600 leading-relaxed">
-                请先完全关闭正在使用「<strong>{confirmRestoreRecord.label}</strong>
-                」的相关程序。系统将先完整复制并校验数据，再移除连接并清理目标盘副本。
+                {t('migrations.confirmRestoreBody', { label: confirmRestoreRecord.label })}
               </p>
 
               <div className="flex items-center justify-end gap-2.5 pt-1">
@@ -608,7 +616,7 @@ export function MigrationsPage({
                   onClick={() => setConfirmRestoreRecord(null)}
                   className="rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
                 >
-                  取消
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="button"
@@ -619,7 +627,7 @@ export function MigrationsPage({
                   }}
                   className="rounded-full bg-gradient-to-r from-indigo-600 to-blue-600 px-5 py-2 text-xs font-bold text-white shadow-md shadow-indigo-500/25 hover:from-indigo-700 hover:to-blue-700 cursor-pointer"
                 >
-                  开始一键还原
+                  {t('migrations.startRestore')}
                 </button>
               </div>
             </motion.div>
@@ -649,8 +657,8 @@ export function MigrationsPage({
                 <div className="min-w-0 flex-1">
                   <h3 className="text-base font-extrabold text-slate-900">
                     {activeOp.action === 'free_space'
-                      ? '正在释放 C 盘空间…'
-                      : '正在将数据还原回 C 盘…'}
+                      ? t('migrations.opFreeing')
+                      : t('migrations.opRestoring')}
                   </h3>
                   <p className="text-xs text-slate-500 truncate mt-0.5">{activeOp.label}</p>
                 </div>
@@ -670,8 +678,8 @@ export function MigrationsPage({
                   <span className="truncate">
                     {opProgress?.currentFile ||
                       (activeOp.action === 'free_space'
-                        ? '正在安全移除 C 盘旧副本文件…'
-                        : '正在准备复制与校验数据…')}
+                        ? t('migrations.opFreeingFile')
+                        : t('migrations.opRestoringFile'))}
                   </span>
                   {opProgress && opProgress.totalBytes > 0 && (
                     <span className="shrink-0 tabular-nums font-medium text-slate-700">
@@ -681,7 +689,10 @@ export function MigrationsPage({
                 </div>
                 {opProgress && opProgress.totalFiles > 0 && (
                   <div className="text-[11px] text-slate-400 tabular-nums">
-                    已处理 {opProgress.copiedFiles} / {opProgress.totalFiles} 个文件，请勿关闭窗口
+                    {t('migrations.opFilesProgress', {
+                      copied: opProgress.copiedFiles,
+                      total: opProgress.totalFiles,
+                    })}
                   </div>
                 )}
               </div>

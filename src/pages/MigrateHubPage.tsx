@@ -10,6 +10,7 @@ import type {
 } from '../types'
 import { formatBytes } from '../utils/format'
 import { Folder3DIcon, Sync3DIcon } from '../components/ModuleIcons'
+import { useI18n } from '../i18n'
 import { MigratePage } from './MigratePage'
 import { MigrationsPage, type ActiveMigrationOp } from './MigrationsPage'
 
@@ -82,6 +83,7 @@ export function MigrateHubPage({
   onFreeSpace,
   onRestore,
 }: MigrateHubPageProps) {
+  const { t } = useI18n()
   const totalSaved = records.reduce((acc, r) => acc + r.sizeBytes, 0)
 
   if (subview === 'create') {
@@ -93,7 +95,7 @@ export function MigrateHubPage({
           className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer shadow-sm"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          返回目录迁移
+          {t('migrateHub.back')}
         </button>
         <MigratePage
           drives={drives}
@@ -120,7 +122,7 @@ export function MigrateHubPage({
           className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer shadow-sm"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          返回目录迁移
+          {t('migrateHub.back')}
         </button>
         <MigrationsPage
           records={records}
@@ -147,19 +149,18 @@ export function MigrateHubPage({
     <div className="space-y-6">
       <section className="space-y-2 pt-1">
         <h1 className="text-[34px] font-black tracking-tight text-slate-900 leading-[1.18] italic">
-          目录
+          {t('migrateHub.hero.prefix')}
           <span className="bg-gradient-to-r from-indigo-600 to-sky-500 bg-clip-text text-transparent">
-            迁移
+            {t('migrateHub.hero.highlight1')}
           </span>
           <br />
-          轻松为 C 盘
+          {t('migrateHub.hero.mid')}
           <span className="bg-gradient-to-r from-indigo-600 to-sky-500 bg-clip-text text-transparent">
-            减负
+            {t('migrateHub.hero.highlight2')}
           </span>
+          {t('migrateHub.hero.suffix')}
         </h1>
-        <p className="text-sm text-slate-600 font-medium">
-          选择下方入口：新建迁移任务，或管理已有连接台账
-        </p>
+        <p className="text-sm text-slate-600 font-medium">{t('migrateHub.subtitle')}</p>
       </section>
 
       <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -179,13 +180,11 @@ export function MigrateHubPage({
           <div className="mt-5 space-y-1.5">
             <div className="flex items-center gap-2">
               <FolderInput className="w-4 h-4 text-indigo-600" />
-              <h2 className="text-xl font-extrabold text-slate-900">新建迁移</h2>
+              <h2 className="text-xl font-extrabold text-slate-900">{t('migrateHub.createTitle')}</h2>
             </div>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              将大目录迁移到其他磁盘，并自动建立 NTFS 连接，原路径仍可正常访问。
-            </p>
+            <p className="text-sm text-slate-600 leading-relaxed">{t('migrateHub.createDesc')}</p>
           </div>
-          <div className="mt-5 text-xs font-semibold text-indigo-600">进入迁移向导 →</div>
+          <div className="mt-5 text-xs font-semibold text-indigo-600">{t('migrateHub.createCta')}</div>
         </motion.button>
 
         <motion.button
@@ -204,22 +203,22 @@ export function MigrateHubPage({
           <div className="mt-5 space-y-1.5">
             <div className="flex items-center gap-2">
               <ArrowRightLeft className="w-4 h-4 text-sky-600" />
-              <h2 className="text-xl font-extrabold text-slate-900">迁移管理</h2>
+              <h2 className="text-xl font-extrabold text-slate-900">{t('migrateHub.manageTitle')}</h2>
               {records.length > 0 && (
                 <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-sky-600 text-white font-semibold">
                   {records.length}
                 </span>
               )}
             </div>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              查看已迁移目录健康状态，确认正常后一键释放 C 盘空间，或随时无损还原。
-            </p>
+            <p className="text-sm text-slate-600 leading-relaxed">{t('migrateHub.manageDesc')}</p>
           </div>
           <div className="mt-5 flex items-center justify-between text-xs">
-            <span className="font-semibold text-sky-600">进入台账管理 →</span>
+            <span className="font-semibold text-sky-600">{t('migrateHub.manageCta')}</span>
             <span className="inline-flex items-center gap-1 text-slate-500">
               <Link2 className="w-3.5 h-3.5" />
-              {records.length > 0 ? `已减负 ${formatBytes(totalSaved)}` : '暂无记录'}
+              {records.length > 0
+                ? t('migrateHub.saved', { size: formatBytes(totalSaved) })
+                : t('migrateHub.noRecords')}
             </span>
           </div>
         </motion.button>

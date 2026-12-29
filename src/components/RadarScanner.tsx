@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
+import { useI18n } from '../i18n'
 import { formatBytes } from '../utils/format'
 import { CountUp } from './MotionPrimitives'
 
@@ -22,10 +23,13 @@ export function ScanOverlay({
   foundBytes,
   stepTitle,
   progressPct,
-  title = '正在智能扫描',
-  valueHint = '已发现',
+  title,
+  valueHint,
   formatValue = formatBytes,
 }: ScanOverlayProps) {
+  const { t } = useI18n()
+  const overlayTitle = title ?? t('scanOverlay.title')
+  const overlayValueHint = valueHint ?? t('scanOverlay.valueHint')
   const pct = Math.max(6, Math.min(100, progressPct || 6))
   const progressOffset = RING - (RING * pct) / 100
 
@@ -44,7 +48,7 @@ export function ScanOverlay({
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label={title}
+            aria-label={overlayTitle}
             initial={{ opacity: 0, scale: 0.96, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: 4 }}
@@ -175,17 +179,17 @@ export function ScanOverlay({
                   formatter={formatValue}
                   className="text-[17px] font-extrabold tracking-tight text-slate-900 tabular-nums leading-none"
                 />
-                <span className="mt-1 text-[10px] font-medium text-slate-400">{valueHint}</span>
+                <span className="mt-1 text-[10px] font-medium text-slate-400">{overlayValueHint}</span>
               </div>
             </div>
 
             <div className="relative text-center space-y-3">
               <div>
                 <h2 className="text-[16px] font-extrabold tracking-tight text-slate-900">
-                  {title}
+                  {overlayTitle}
                 </h2>
                 <p className="mt-1.5 text-xs text-slate-500 leading-relaxed min-h-[2.25rem] px-1 line-clamp-2">
-                  {stepTitle || '正在检索系统缓存与垃圾文件…'}
+                  {stepTitle || t('scanOverlay.defaultStep')}
                 </p>
               </div>
 
@@ -197,7 +201,7 @@ export function ScanOverlay({
                   />
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-slate-400 font-medium tabular-nums">
-                  <span>完成后自动关闭</span>
+                  <span>{t('scanOverlay.autoClose')}</span>
                   <span className="text-blue-600 font-semibold">{Math.round(pct)}%</span>
                 </div>
               </div>

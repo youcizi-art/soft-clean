@@ -13,6 +13,7 @@ import type {
   ThreatFinding,
   WhitelistEntry,
 } from '../types'
+import { useI18n } from '../i18n'
 
 interface UseSecurityScanOptions {
   onNotify: (msg: string) => void
@@ -22,6 +23,7 @@ interface UseSecurityScanOptions {
  * 安全扫描、白名单、Defender 复核与隔离区管理 Hook
  */
 export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
+  const { t } = useI18n()
   const [engineInfo, setEngineInfo] = useState<SecurityEngineInfo | null>(null)
   const [quarantineRecords, setQuarantineRecords] = useState<QuarantineRecord[]>([])
   const [whitelistEntries, setWhitelistEntries] = useState<WhitelistEntry[]>([])
@@ -46,9 +48,9 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
       setQuarantineRecords(records)
       setWhitelistEntries(whitelist)
     } catch (err) {
-      onNotify(`加载安全引擎信息失败：${String(err)}`)
+      onNotify(t('toast.security.engineLoadFailed', { error: String(err) }))
     }
-  }, [onNotify])
+  }, [onNotify, t])
 
   useEffect(() => {
     void refreshSecurityMeta()
@@ -71,22 +73,29 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
         })
         setReport(res)
         if (res.cancelled) {
-          onNotify('安全扫描已取消')
+          onNotify(t('toast.security.cancelled'))
         } else if (res.findings.length === 0) {
-          const advNote =
-            res.advisories.length > 0 ? `（另有 ${res.advisories.length} 条低风险审查提示）` : ''
-          onNotify(`扫描完成，共检查 ${res.scannedFiles} 个文件，未发现高危威胁${advNote}`)
+          if (res.advisories.length > 0) {
+            onNotify(
+              t('toast.security.cleanWithAdvisories', {
+                files: res.scannedFiles,
+                count: res.advisories.length,
+              }),
+            )
+          } else {
+            onNotify(t('toast.security.clean', { files: res.scannedFiles }))
+          }
         } else {
-          onNotify(`扫描完成，发现 ${res.findings.length} 处高置信度威胁，请及时核查`)
+          onNotify(t('toast.security.threatsFound', { count: res.findings.length }))
         }
       } catch (err) {
-        onNotify(`安全扫描失败：${String(err)}`)
+        onNotify(t('toast.security.scanFailed', { error: String(err) }))
       } finally {
         setScanning(false)
         setScanProgress(null)
       }
     },
-    [onNotify],
+    [onNotify, t],
   )
 
   const cancelScan = useCallback(() => {
@@ -98,20 +107,23 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
       const info = await invoke<SecurityEngineInfo>('reload_yara_rules')
       setEngineInfo(info)
       onNotify(
-        `规则库已重载：内置 ${info.yaraBuiltinRules} 条 + 自定义 ${info.yaraCustomRules} 条 YARA 规则`,
+        t('toast.security.rulesReloaded', {
+          builtin: info.yaraBuiltinRules,
+          custom: info.yaraCustomRules,
+        }),
       )
     } catch (err) {
-      onNotify(`重载规则库失败：${String(err)}`)
+      onNotify(t('toast.security.rulesReloadFailed', { error: String(err) }))
     }
-  }, [onNotify])
+  }, [onNotify, t])
 
   const openRulesDir = useCallback(async () => {
     try {
       await invoke<string>('open_custom_rules_dir')
     } catch (err) {
-      onNotify(`打开规则目录失败：${String(err)}`)
+      onNotify(t('toast.security.openRulesDirFailed', { error: String(err) }))
     }
-  }, [onNotify])
+  }, [onNotify, t])
 
   const quarantineFinding = useCallback(
     async (finding: ThreatFinding) => {
@@ -133,14 +145,14 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
             : prev,
         )
         await refreshSecurityMeta()
-        onNotify(`已安全移入隔离区：${finding.fileName}`)
+        onNotify(t('toast.security.quarantined', { name: finding.fileName }))
       } catch (err) {
-        onNotify(`移入隔离区失败：${String(err)}`)
+        onNotify(t('toast.security.quarantineFailed', { error: String(err) }))
       } finally {
         setBusyId(null)
       }
     },
-    [onNotify, refreshSecurityMeta],
+    [onNotify, refreshSecurityMeta, t],
   )
 
   const trustFinding = useCallback(
@@ -150,7 +162,10 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
         await invoke<WhitelistEntry>('trust_security_file', {
           filePath: finding.filePath,
           sha256: finding.sha256,
-          note: `忽略 ${finding.ruleId}（${finding.ruleName}）`,
+          note: t('toast.security.trustNote', {
+            ruleId: finding.ruleId,
+            ruleName: finding.ruleName,
+          }),
         })
         const lower = finding.filePath.toLowerCase()
         setReport((prev) =>
@@ -164,14 +179,14 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
             : prev,
         )
         await refreshSecurityMeta()
-        onNotify(`已加入 SHA-256 信任白名单：${finding.fileName}（若文件被篡改将自动重新告警）`)
+        onNotify(t('toast.security.trusted', { name: finding.fileName }))
       } catch (err) {
-        onNotify(`加入白名单失败：${String(err)}`)
+        onNotify(t('toast.security.trustFailed', { error: String(err) }))
       } finally {
         setBusyId(null)
       }
     },
-    [onNotify, refreshSecurityMeta],
+    [onNotify, refreshSecurityMeta, t],
   )
 
   const removeWhitelist = useCallback(
@@ -180,14 +195,14 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
       try {
         await invoke('remove_security_whitelist', { id })
         await refreshSecurityMeta()
-        onNotify('已从信任白名单移除，下次扫描将重新检测')
+        onNotify(t('toast.security.whitelistRemoved'))
       } catch (err) {
-        onNotify(`移除白名单失败：${String(err)}`)
+        onNotify(t('toast.security.whitelistRemoveFailed', { error: String(err) }))
       } finally {
         setBusyId(null)
       }
     },
-    [onNotify, refreshSecurityMeta],
+    [onNotify, refreshSecurityMeta, t],
   )
 
   const verifyWithDefender = useCallback(
@@ -196,14 +211,14 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
       try {
         const res = await invoke<DefenderCheckResult>('verify_file_with_defender', { path })
         setDefenderResults((prev) => ({ ...prev, [path]: res }))
-        onNotify(`Defender / AMSI 复核：${res.verdict}`)
+        onNotify(t('toast.security.defenderResult', { verdict: res.verdict }))
       } catch (err) {
-        onNotify(`Defender 复核失败：${String(err)}`)
+        onNotify(t('toast.security.defenderFailed', { error: String(err) }))
       } finally {
         setVerifyingPath((cur) => (cur === path ? null : cur))
       }
     },
-    [onNotify],
+    [onNotify, t],
   )
 
   const updateCommunityRules = useCallback(async () => {
@@ -211,29 +226,40 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
     try {
       const rep = await invoke<RulesUpdateReport>('update_community_yara_rules')
       await refreshSecurityMeta()
-      onNotify(
-        `开源规则更新完成：成功 ${rep.succeeded} 个源（共 ${rep.totalCommunityRules} 条规则）${
-          rep.failed > 0 ? `，失败 ${rep.failed} 个源` : ''
-        }`,
-      )
+      if (rep.failed > 0) {
+        onNotify(
+          t('toast.security.rulesUpdatedPartial', {
+            succeeded: rep.succeeded,
+            total: rep.totalCommunityRules,
+            failed: rep.failed,
+          }),
+        )
+      } else {
+        onNotify(
+          t('toast.security.rulesUpdated', {
+            succeeded: rep.succeeded,
+            total: rep.totalCommunityRules,
+          }),
+        )
+      }
     } catch (err) {
-      onNotify(`更新开源规则库失败：${String(err)}`)
+      onNotify(t('toast.security.rulesUpdateFailed', { error: String(err) }))
     } finally {
       setUpdatingRules(false)
     }
-  }, [onNotify, refreshSecurityMeta])
+  }, [onNotify, refreshSecurityMeta, t])
 
   const importLocalYara = useCallback(
     async (path: string) => {
       try {
         const cnt = await invoke<number>('import_local_yara_rule', { path })
         await refreshSecurityMeta()
-        onNotify(`导入成功：已校验并加载 ${cnt} 条自定义 YARA 规则`)
+        onNotify(t('toast.security.yaraImported', { count: cnt }))
       } catch (err) {
-        onNotify(`导入 YARA 规则失败：${String(err)}`)
+        onNotify(t('toast.security.yaraImportFailed', { error: String(err) }))
       }
     },
-    [onNotify, refreshSecurityMeta],
+    [onNotify, refreshSecurityMeta, t],
   )
 
   const queryCloudIntel = useCallback(
@@ -245,14 +271,14 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
           evidence: finding.evidence || null,
         })
         setIntelResults((prev) => ({ ...prev, [finding.id]: res }))
-        onNotify(`云端情报复核：${res.verdict}`)
+        onNotify(t('toast.security.intelResult', { verdict: res.verdict }))
       } catch (err) {
-        onNotify(`云端情报查询失败：${String(err)}`)
+        onNotify(t('toast.security.intelFailed', { error: String(err) }))
       } finally {
         setQueryingIntelId((cur) => (cur === finding.id ? null : cur))
       }
     },
-    [onNotify],
+    [onNotify, t],
   )
 
   const restoreQuarantine = useCallback(
@@ -261,14 +287,14 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
       try {
         const restoredPath = await invoke<string>('restore_quarantine_record', { id })
         await refreshSecurityMeta()
-        onNotify(`已通过 SHA-256 校验并还原至：${restoredPath}`)
+        onNotify(t('toast.security.quarantineRestored', { path: restoredPath }))
       } catch (err) {
-        onNotify(`还原失败：${String(err)}`)
+        onNotify(t('toast.security.quarantineRestoreFailed', { error: String(err) }))
       } finally {
         setBusyId(null)
       }
     },
-    [onNotify, refreshSecurityMeta],
+    [onNotify, refreshSecurityMeta, t],
   )
 
   const deleteQuarantine = useCallback(
@@ -277,14 +303,14 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
       try {
         await invoke('delete_quarantine_record', { id })
         await refreshSecurityMeta()
-        onNotify('已从隔离区彻底销毁该文件')
+        onNotify(t('toast.security.quarantineDeleted'))
       } catch (err) {
-        onNotify(`彻底销毁失败：${String(err)}`)
+        onNotify(t('toast.security.quarantineDeleteFailed', { error: String(err) }))
       } finally {
         setBusyId(null)
       }
     },
-    [onNotify, refreshSecurityMeta],
+    [onNotify, refreshSecurityMeta, t],
   )
 
   return {

@@ -1,4 +1,5 @@
 import { motion } from 'motion/react'
+import { useI18n } from '../i18n'
 import type { SpaceNode } from '../types'
 import { formatBytes } from '../utils/format'
 
@@ -29,6 +30,7 @@ export function SpaceDonutChart({
   onHoverPath,
   onSelectChild,
 }: SpaceDonutChartProps) {
+  const { t } = useI18n()
   const total = Math.max(1, node.sizeBytes)
   const topChildren = node.children.filter((c) => !c.isReparsePoint && c.sizeBytes > 0).slice(0, 7)
   const topSum = topChildren.reduce((acc, c) => acc + c.sizeBytes, 0)
@@ -46,7 +48,7 @@ export function SpaceDonutChart({
       ? [
           {
             key: '__other__',
-            name: '其他文件/目录',
+            name: t('spaceDonut.other'),
             bytes: otherBytes,
             color: SLICE_COLORS[7],
             child: null,

@@ -29,6 +29,7 @@ import { CountUp, ShimmerButton } from '../components/MotionPrimitives'
 import { HeroIllustration } from '../components/HeroIllustration'
 import { ScanOverlay } from '../components/RadarScanner'
 import { Drive3DIcon } from '../components/ModuleIcons'
+import { useI18n } from '../i18n'
 
 export interface ScopedCleanupScan {
   categories: CleanupCategory[]
@@ -70,6 +71,7 @@ export function CleanupPage({
   onOpenSteamUninstall,
   onNavigate,
 }: CleanupPageProps) {
+  const { t } = useI18n()
   const [view, setView] = useState<'home' | 'scan'>('home')
   /** 选中的磁盘；null 表示默认全盘/系统扫描 */
   const [selectedDriveRoot, setSelectedDriveRoot] = useState<string | null>(null)
@@ -210,6 +212,13 @@ export function CleanupPage({
       ? (scanProgress.stepIndex / scanProgress.totalSteps) * 100
       : 12
 
+  const scanDriveLabel = selectedDriveLetter
+    ? t('cleanup.scanDrive', { letter: selectedDriveLetter })
+    : t('cleanup.startScan')
+  const rescanDriveLabel = selectedDriveLetter
+    ? t('cleanup.rescanDrive', { letter: selectedDriveLetter })
+    : t('cleanup.rescan')
+
   const renderCategory = (cat: CleanupCategory, idx: number) => {
     const isOpen = expanded.has(cat.id)
     const isExternal = cat.action === 'external_only'
@@ -255,32 +264,32 @@ export function CleanupPage({
               <span className="font-semibold text-slate-800 text-sm">{cat.title}</span>
               {cat.requiresAdmin && (
                 <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-                  需管理员
+                  {t('cleanup.needsAdmin')}
                 </span>
               )}
               {cat.id === 'leftovers' && (
                 <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200">
-                  已排除迁移目录
+                  {t('cleanup.excludedMigrated')}
                 </span>
               )}
               {cat.id === 'cn_apps' && (
                 <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  不碰聊天记录与文档
+                  {t('cleanup.keepChatDocs')}
                 </span>
               )}
               {cat.id === 'browser_privacy' && (
                 <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
-                  隐私记录 · 不删书签与密码
+                  {t('cleanup.privacySafe')}
                 </span>
               )}
               {cat.id === 'usage_traces' && (
                 <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
-                  仅清访问痕迹
+                  {t('cleanup.tracesOnly')}
                 </span>
               )}
               {cat.id === 'broken_shortcuts' && (
                 <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
-                  仅限死链 · 排除离线盘
+                  {t('cleanup.brokenShortcuts')}
                 </span>
               )}
             </div>
@@ -293,7 +302,7 @@ export function CleanupPage({
               onClick={onRestartAdmin}
               className="text-xs px-3 py-1.5 rounded-full border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 shrink-0 cursor-pointer"
             >
-              以管理员重启
+              {t('cleanup.restartAsAdmin')}
             </button>
           ) : cat.id === 'winold' ? (
             <div className="flex items-center gap-3 shrink-0">
@@ -303,7 +312,7 @@ export function CleanupPage({
                 className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                系统磁盘清理
+                {t('cleanup.systemDiskCleanup')}
               </button>
               <span className="text-sm font-bold text-slate-800 tabular-nums">
                 {formatBytes(cat.totalBytes)}
@@ -317,7 +326,7 @@ export function CleanupPage({
                 className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 cursor-pointer"
               >
                 <PowerOff className="w-3.5 h-3.5" />
-                关闭休眠
+                {t('cleanup.disableHibernation')}
               </button>
               <span className="text-sm font-bold text-slate-800 tabular-nums">
                 {formatBytes(cat.totalBytes)}
@@ -370,7 +379,7 @@ export function CleanupPage({
                         className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-full bg-blue-50 text-blue-700 hover:bg-blue-100 shrink-0 cursor-pointer"
                       >
                         <ExternalLink className="w-3 h-3" />
-                        Steam 卸载
+                        {t('cleanup.steamUninstall')}
                       </button>
                     )}
                     <span className="font-semibold text-slate-700 tabular-nums shrink-0 w-18 text-right">
@@ -405,33 +414,42 @@ export function CleanupPage({
             className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/90 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer shadow-sm"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            返回首页
+            {t('cleanup.backHome')}
           </button>
 
           <div className="text-center min-w-0">
             <h1 className="text-lg font-extrabold text-slate-900 tracking-tight">
               {scanning
                 ? selectedDriveLetter
-                  ? `正在扫描 ${selectedDriveLetter}`
-                  : '正在扫描'
+                  ? t('cleanup.scanningDrive', { letter: selectedDriveLetter })
+                  : t('cleanup.scanning')
                 : hasScanned
                   ? selectedDriveLetter
-                    ? `${selectedDriveLetter} 扫描结果`
-                    : '扫描结果'
+                    ? t('cleanup.scanResultDrive', { letter: selectedDriveLetter })
+                    : t('cleanup.scanResult')
                   : selectedDriveLetter
-                    ? `${selectedDriveLetter} 空间扫描`
-                    : '空间扫描'}
+                    ? t('cleanup.spaceScanDrive', { letter: selectedDriveLetter })
+                    : t('cleanup.spaceScan')}
             </h1>
             <p className="text-[11px] text-slate-500 mt-0.5 truncate">
               {scanning
                 ? selectedDriveLetter
-                  ? `针对 ${selectedDriveLetter} 磁盘清理扫描中…`
-                  : '请稍候，默认扫描完成后将展示可清理项'
+                  ? t('cleanup.scanningDriveHint', { letter: selectedDriveLetter })
+                  : t('cleanup.scanningHint')
                 : hasScanned
                   ? categories.length > 0
-                    ? `共发现 ${categories.length} 类 · ${formatBytes(totalFoundBytes)}（${currentScan.scannedAt}）`
-                    : `${selectedDriveLetter ? `${selectedDriveLetter} 盘` : '系统'}非常干净，未发现可清理项（${currentScan.scannedAt}）`
-                  : '点击重新扫描开始检测'}
+                    ? t('cleanup.foundSummary', {
+                        count: categories.length,
+                        size: formatBytes(totalFoundBytes),
+                        time: currentScan.scannedAt,
+                      })
+                    : t('cleanup.cleanEmpty', {
+                        scope: selectedDriveLetter
+                          ? t('cleanup.driveScope', { letter: selectedDriveLetter })
+                          : t('cleanup.systemScope'),
+                        time: currentScan.scannedAt,
+                      })
+                  : t('cleanup.clickRescan')}
             </p>
           </div>
 
@@ -442,7 +460,7 @@ export function CleanupPage({
             className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-white/90 px-3.5 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-50 cursor-pointer shadow-sm"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${scanning ? 'animate-spin' : ''}`} />
-            {selectedDriveLetter ? `重新扫描 ${selectedDriveLetter}` : '重新扫描'}
+            {rescanDriveLabel}
           </button>
         </div>
 
@@ -456,14 +474,17 @@ export function CleanupPage({
             >
               <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
               <div>
-                清理成功：永久释放 <strong>{formatBytes(cleanResult.freedBytes)}</strong>
-                {cleanResult.recycledBytes > 0 && (
-                  <>
-                    ，安全移入回收站 <strong>{formatBytes(cleanResult.recycledBytes)}</strong>
-                  </>
-                )}
-                （处理 {cleanResult.deletedFiles} 个文件，跳过占用/保护项{' '}
-                {formatBytes(cleanResult.skippedBytes)}）。
+                {t('cleanup.cleanSuccess', {
+                  freed: formatBytes(cleanResult.freedBytes),
+                  recycled:
+                    cleanResult.recycledBytes > 0
+                      ? t('cleanup.cleanSuccessRecycled', {
+                          size: formatBytes(cleanResult.recycledBytes),
+                        })
+                      : '',
+                  files: cleanResult.deletedFiles,
+                  skipped: formatBytes(cleanResult.skippedBytes),
+                })}
               </div>
             </motion.div>
           )}
@@ -474,12 +495,14 @@ export function CleanupPage({
             <HardDrive className="w-10 h-10 text-blue-400 mx-auto" />
             <div>
               <div className="text-base font-bold text-slate-800">
-                {selectedDriveLetter ? `尚未扫描 ${selectedDriveLetter}` : '尚未完成扫描'}
+                {selectedDriveLetter
+                  ? t('cleanup.notScannedDrive', { letter: selectedDriveLetter })
+                  : t('cleanup.notScanned')}
               </div>
               <p className="text-xs text-slate-500 mt-1">
                 {selectedDriveLetter
-                  ? `点击下方按钮开始针对 ${selectedDriveLetter} 盘进行垃圾与缓存检测`
-                  : '点击下方开始智能扫描系统垃圾与缓存'}
+                  ? t('cleanup.notScannedDriveHint', { letter: selectedDriveLetter })
+                  : t('cleanup.notScannedHint')}
               </p>
             </div>
             <ShimmerButton
@@ -488,7 +511,7 @@ export function CleanupPage({
               className="rounded-full px-8 py-3 text-sm font-bold from-[#3490ff] via-[#2574fc] to-[#1a5df5]"
             >
               <Search className="w-4 h-4" />
-              {selectedDriveLetter ? `扫描 ${selectedDriveLetter}` : '开始扫描'}
+              {scanDriveLabel}
             </ShimmerButton>
           </div>
         )}
@@ -500,10 +523,12 @@ export function CleanupPage({
             </div>
             <div>
               <div className="text-lg font-extrabold text-slate-900">
-                {selectedDriveLetter ? `${selectedDriveLetter} 盘非常干净` : '系统非常干净'}
+                {selectedDriveLetter
+                  ? t('cleanup.driveClean', { letter: selectedDriveLetter })
+                  : t('cleanup.systemClean')}
               </div>
               <p className="text-xs text-slate-500 mt-1">
-                未发现可清理的垃圾文件或冗余缓存（扫描时间：{currentScan.scannedAt}）
+                {t('cleanup.cleanEmptyDetail', { time: currentScan.scannedAt })}
               </p>
             </div>
             <div className="flex items-center justify-center gap-3 pt-1">
@@ -512,7 +537,7 @@ export function CleanupPage({
                 onClick={() => setView('home')}
                 className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
-                返回首页
+                {t('cleanup.backHome')}
               </button>
               <ShimmerButton
                 disabled={cleaning}
@@ -520,7 +545,7 @@ export function CleanupPage({
                 className="rounded-full px-6 py-2.5 text-xs font-bold from-[#3490ff] via-[#2574fc] to-[#1a5df5]"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                {selectedDriveLetter ? `重新扫描 ${selectedDriveLetter}` : '重新扫描'}
+                {rescanDriveLabel}
               </ShimmerButton>
             </div>
           </div>
@@ -530,7 +555,7 @@ export function CleanupPage({
           <section className="space-y-4">
             <div className="rounded-2xl border border-blue-100/90 bg-gradient-to-r from-[#eef5ff] via-white to-[#f0f7ff] px-5 py-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
               <div>
-                <div className="text-xs text-slate-500 font-medium">可释放空间（已勾选）</div>
+                <div className="text-xs text-slate-500 font-medium">{t('cleanup.selectedSpace')}</div>
                 <CountUp
                   value={selectedBytes}
                   formatter={formatBytes}
@@ -545,7 +570,7 @@ export function CleanupPage({
                     onChange={(e) => setRecycleReview(e.target.checked)}
                     className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                   />
-                  <span>“需确认项”移入回收站</span>
+                  <span>{t('cleanup.recycleReview')}</span>
                 </label>
                 <ShimmerButton
                   disabled={cleaning || selectedBytes === 0}
@@ -553,17 +578,19 @@ export function CleanupPage({
                   className="rounded-full px-6 py-2.5 text-sm font-bold from-[#2574fc] via-[#1d63eb] to-[#1a5df5] shadow-[0_10px_24px_-6px_rgba(37,116,252,0.5)]"
                 >
                   <Trash2 className="w-4 h-4" />
-                  {cleaning ? '正在安全释放…' : `一键释放 ${formatBytes(selectedBytes)}`}
+                  {cleaning
+                    ? t('cleanup.releasing')
+                    : t('cleanup.oneClickFree', { size: formatBytes(selectedBytes) })}
                 </ShimmerButton>
               </div>
             </div>
 
             <div className="flex items-center justify-between px-1">
               <span className="text-sm font-bold text-slate-800">
-                扫描发现明细（共 {categories.length} 类）
+                {t('cleanup.detailTitle', { count: categories.length })}
               </span>
               <span className="text-xs font-bold text-blue-600 tabular-nums">
-                合计 {formatBytes(totalFoundBytes)}
+                {t('common.total', { size: formatBytes(totalFoundBytes) })}
               </span>
             </div>
 
@@ -571,7 +598,7 @@ export function CleanupPage({
               <div className="space-y-2">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 px-1">
                   <ShieldCheck className="w-4 h-4" />
-                  可安全一键清理
+                  {t('cleanup.safeSection')}
                 </div>
                 <div className="space-y-2">{safeCategories.map(renderCategory)}</div>
               </div>
@@ -581,7 +608,7 @@ export function CleanupPage({
               <div className="space-y-2">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-amber-700 px-1">
                   <AlertTriangle className="w-4 h-4" />
-                  需你确认项（默认不勾选）
+                  {t('cleanup.reviewSection')}
                 </div>
                 <div className="space-y-2">{reviewCategories.map(renderCategory)}</div>
               </div>
@@ -591,7 +618,7 @@ export function CleanupPage({
 
         {scanning && (
           <div className="rounded-3xl border border-blue-100 bg-white/60 py-20 text-center text-sm text-slate-500">
-            扫描进行中，结果将在完成后展示于此…
+            {t('cleanup.scanningPlaceholder')}
           </div>
         )}
       </div>
@@ -605,24 +632,24 @@ export function CleanupPage({
         <div className="space-y-4 flex-1">
           <div className="space-y-1">
             <h1 className="text-[34px] font-black tracking-tight text-slate-900 leading-[1.18] italic">
-              让电脑更
+              {t('cleanup.hero.prefix')}
               <span className="bg-gradient-to-r from-blue-600 to-sky-500 bg-clip-text text-transparent">
-                轻盈
+                {t('cleanup.hero.highlight1')}
               </span>
               <br />
-              释放
+              {t('cleanup.hero.mid')}
               <span className="bg-gradient-to-r from-blue-600 to-sky-500 bg-clip-text text-transparent">
-                更多
+                {t('cleanup.hero.highlight2')}
               </span>
-              存储空间
+              {t('cleanup.hero.suffix')}
             </h1>
             <div className="flex items-center gap-2 text-sm text-slate-600 pt-1.5 font-medium">
               <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
               <span>
-                智能清理 · 深度优化 · 安全守护
+                {t('cleanup.tagline')}
                 {isAdmin && (
                   <span className="ml-2 text-[11px] px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-semibold">
-                    管理员模式
+                    {t('cleanup.adminMode')}
                   </span>
                 )}
               </span>
@@ -637,7 +664,7 @@ export function CleanupPage({
                 className="rounded-full px-8 py-3.5 text-base font-bold from-[#3490ff] via-[#2574fc] to-[#1a5df5] shadow-[0_10px_26px_-6px_rgba(37,116,252,0.55)]"
               >
                 <Search className="w-5 h-5" />
-                {selectedDriveLetter ? `扫描 ${selectedDriveLetter}` : '开始扫描'}
+                {scanDriveLabel}
                 <ChevronRight className="w-4 h-4 ml-0.5" />
               </ShimmerButton>
             ) : (
@@ -658,11 +685,14 @@ export function CleanupPage({
                   )}
                   {categories.length === 0
                     ? selectedDriveLetter
-                      ? `${selectedDriveLetter} 非常干净 · 查看报告`
-                      : '系统非常干净 · 查看报告'
+                      ? t('cleanup.viewReportCleanDrive', { letter: selectedDriveLetter })
+                      : t('cleanup.viewReportClean')
                     : selectedDriveLetter
-                      ? `查看 ${selectedDriveLetter} 扫描结果 · ${formatBytes(totalFoundBytes)}`
-                      : `查看扫描结果 · ${formatBytes(totalFoundBytes)}`}
+                      ? t('cleanup.viewResultDrive', {
+                          letter: selectedDriveLetter,
+                          size: formatBytes(totalFoundBytes),
+                        })
+                      : t('cleanup.viewResult', { size: formatBytes(totalFoundBytes) })}
                 </ShimmerButton>
                 <button
                   type="button"
@@ -671,16 +701,17 @@ export function CleanupPage({
                   className="inline-flex items-center justify-center gap-2 rounded-full border border-blue-200 bg-white/90 px-7 py-3 text-sm font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-50 cursor-pointer shadow-[0_10px_24px_-6px_rgba(37,116,252,0.18)]"
                 >
                   <RefreshCw className="w-4 h-4" />
-                  {selectedDriveLetter ? `重新扫描 ${selectedDriveLetter}` : '重新扫描'}
+                  {rescanDriveLabel}
                 </button>
               </>
             )}
           </div>
           {selectedDriveLetter && (
             <p className="text-xs text-blue-600 font-medium">
-              已选中 {selectedDriveLetter}
-              {selectedDrive?.label ? ` · ${selectedDrive.label}` : ''}
-              ，将针对该磁盘进行清理扫描（再次点击磁盘可取消）
+              {t('cleanup.selectedHint', {
+                letter: selectedDriveLetter,
+                label: selectedDrive?.label ? ` · ${selectedDrive.label}` : '',
+              })}
             </p>
           )}
         </div>
@@ -694,9 +725,11 @@ export function CleanupPage({
             <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center">
               <HardDrive className="w-3.5 h-3.5" />
             </span>
-            磁盘信息
+            {t('cleanup.diskInfo')}
             <span className="text-[11px] font-medium text-slate-400">
-              {selectedDriveLetter ? `已选 ${selectedDriveLetter}` : '未选中 · 默认扫描'}
+              {selectedDriveLetter
+                ? t('cleanup.driveSelected', { letter: selectedDriveLetter })
+                : t('cleanup.driveUnselected')}
             </span>
           </div>
           <button
@@ -704,7 +737,7 @@ export function CleanupPage({
             onClick={() => onNavigate('spacemap')}
             className="inline-flex items-center gap-0.5 text-xs font-medium text-slate-500 hover:text-blue-600 cursor-pointer transition-colors rounded-full px-2 py-1"
           >
-            更多磁盘信息
+            {t('cleanup.moreDiskInfo')}
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -716,6 +749,7 @@ export function CleanupPage({
             const lowSpace = pct >= 85
             const active = selectedDriveRoot === drive.root
             const driveScanned = Boolean(scansByScope[drive.root])
+            const letter = drive.root.slice(0, 2)
             return (
               <button
                 key={drive.root}
@@ -731,25 +765,25 @@ export function CleanupPage({
                   <div className="flex items-center gap-1.5 min-w-0">
                     {driveScanned && (
                       <span
-                        title="该盘已扫描并缓存结果"
+                        title={t('cleanup.cachedTitle')}
                         className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"
                       />
                     )}
                     <span className="text-xs font-bold text-slate-800 truncate">
                       {drive.label
-                        ? `${drive.label} (${drive.root.slice(0, 2)})`
-                        : `本地磁盘 (${drive.root.slice(0, 2)})`}
+                        ? t('common.labeledDisk', { label: drive.label, letter })
+                        : t('common.localDisk', { letter })}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     {active && (
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-blue-600 text-white">
-                        已选中
+                        {t('common.selected')}
                       </span>
                     )}
                     {isSystem && (
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-600">
-                        SSD
+                        {t('common.ssd')}
                       </span>
                     )}
                   </div>
@@ -780,9 +814,9 @@ export function CleanupPage({
                 </div>
 
                 <div className="flex items-center justify-between text-[11px] text-slate-500 tabular-nums">
-                  <span>已用 {pct.toFixed(1)}%</span>
+                  <span>{t('common.usedPct', { pct: pct.toFixed(1) })}</span>
                   <span className={active ? 'text-blue-600 font-semibold' : 'text-slate-400'}>
-                    {active ? '点击取消' : drive.fileSystem || 'NTFS'}
+                    {active ? t('common.clickToDeselect') : drive.fileSystem || t('common.ntfs')}
                   </span>
                 </div>
               </button>

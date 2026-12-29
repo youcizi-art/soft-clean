@@ -1,14 +1,16 @@
 import brandLogo from '../assets/brand-logo.png'
+import { useI18n } from '../i18n'
 
 /**
  * 定制 3D 质感渐变 SVG 图标集（严格对标设计稿的 5 大功能模块与品牌标识）
  */
 
 export function BrandShieldLogo({ className = 'w-9 h-9' }: { className?: string }) {
+  const { t } = useI18n()
   return (
     <img
       src={brandLogo}
-      alt="电脑管家"
+      alt={t('brand.logoAlt')}
       draggable={false}
       className={`object-contain select-none ${className}`}
     />
