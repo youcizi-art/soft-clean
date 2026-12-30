@@ -1,0 +1,23 @@
+# NOTE: 使用国内 rsproxy 稀疏镜像源，解决直连 static.crates.io 下载 yara-x / windows-sys 超时卡顿问题
+[source.crates-io]
+replace-with = "rsproxy-sparse"
+
+[source.rsproxy]
+registry = "https://rsproxy.cn/crates.io-index"
+
+[source.rsproxy-sparse]
+registry = "sparse+https://rsproxy.cn/index/"
+
+[registries.rsproxy]
+index = "https://rsproxy.cn/crates.io-index"
+
+[net]
+git-fetch-with-cli = true
+retry = 3
+
+[http]
+# NOTE: 关闭 HTTP/2 多路复用与证书吊销在线校验，避免 Windows 下 sparse 索引请求假死
+multiplexing = false
+check-revoke = false
+timeout = 30
+
