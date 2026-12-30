@@ -8,9 +8,9 @@ export const zh = {
   content: contentZh,
 
   brand: {
-    name: '电脑管家',
-    product: 'RoomClear',
-    logoAlt: '电脑管家',
+    name: '磁帧鱼管家',
+    product: 'Cizhenyu Clean',
+    logoAlt: '磁帧鱼管家',
   },
 
   common: {
@@ -51,8 +51,6 @@ export const zh = {
     migrateSub: '迁移与台账管理',
     security: '安全扫描',
     securitySub: '全面检测安全风险',
-    smoother: '电脑更流畅',
-    startHere: '从这里开始',
   },
 
   status: {

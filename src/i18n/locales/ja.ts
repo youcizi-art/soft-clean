@@ -5,9 +5,9 @@ export const ja: Messages = {
   content: contentJa,
 
   brand: {
-    name: 'PC マネージャー',
-    product: 'RoomClear',
-    logoAlt: 'PC マネージャー',
+    name: '磁帧鱼管家',
+    product: 'Cizhenyu Clean',
+    logoAlt: '磁帧鱼管家',
   },
 
   common: {
@@ -48,8 +48,6 @@ export const ja: Messages = {
     migrateSub: '移行と台帳管理',
     security: 'セキュリティ',
     securitySub: 'リスクを総合検出',
-    smoother: 'PC をもっと快適に',
-    startHere: 'ここから始める',
   },
 
   status: {

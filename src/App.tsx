@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock,
-  Rocket,
   ShieldCheck,
 } from 'lucide-react'
 import type {
@@ -559,23 +558,8 @@ export default function App() {
             </nav>
           </div>
 
-          <div className="space-y-2.5">
+          <div>
             <LanguageSwitcher />
-            <div
-              onClick={() => setTab('cleanup')}
-              className="relative overflow-hidden rounded-2xl border border-blue-100 bg-gradient-to-br from-[#eef5ff] via-[#e4f0ff] to-[#dff5ff] p-3.5 cursor-pointer group hover:shadow-md hover:shadow-blue-200/50 transition-all"
-            >
-              <div className="flex items-center gap-2.5 relative z-10">
-                <div className="w-8 h-8 rounded-full bg-white/90 text-blue-600 flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
-                  <Rocket className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="text-xs font-bold text-slate-800">{t('nav.smoother')}</div>
-                  <div className="text-[10px] text-slate-500">{t('nav.startHere')}</div>
-                </div>
-              </div>
-              <div className="pointer-events-none absolute -bottom-3 -right-3 w-16 h-16 rounded-full bg-gradient-to-tr from-cyan-300/40 to-blue-400/30 blur-md" />
-            </div>
           </div>
         </aside>
 

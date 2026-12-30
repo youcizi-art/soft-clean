@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "RoomClear",
+  "productName": "Cizhenyu Clean",
   "version": "0.1.0",
   "identifier": "com.roomclear.app",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "RoomClear - 电脑管家",
+        "title": "Cizhenyu Clean - 磁帧鱼管家",
         "width": 1180,
         "height": 760,
         "minWidth": 1000,

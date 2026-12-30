@@ -5,9 +5,9 @@ export const en: Messages = {
   content: contentEn,
 
   brand: {
-    name: 'PC Manager',
-    product: 'RoomClear',
-    logoAlt: 'PC Manager',
+    name: 'Cizhenyu Manager',
+    product: 'Cizhenyu Clean',
+    logoAlt: 'Cizhenyu Manager',
   },
 
   common: {
@@ -48,8 +48,6 @@ export const en: Messages = {
     migrateSub: 'Move folders & links',
     security: 'Security',
     securitySub: 'Detect security risks',
-    smoother: 'Make PC smoother',
-    startHere: 'Start here',
   },
 
   status: {

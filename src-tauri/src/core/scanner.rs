@@ -1050,7 +1050,7 @@ where
         categories.last().filter(|c| c.id == "browser").map_or(0, |c| c.total_bytes),
     );
 
-    // 3.5 国产高频应用可再生缓存（严守安全红线：绝不触碰聊天记录、原图、文档与草稿）
+    // 3.5 高频应用可再生缓存（严守安全红线：绝不触碰聊天记录、原图、文档与草稿）
     let docs_dir = Path::new(&profile).join("Documents");
     let mut wechat_caches = vec![
         Path::new(&roaming).join("Tencent").join("WeChat").join("log"),
