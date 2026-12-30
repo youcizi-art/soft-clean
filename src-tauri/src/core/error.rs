@@ -1,7 +1,7 @@
 use serde::Serialize;
 use thiserror::Error;
 
-/// RoomClear 统一错误类型
+/// CizhenyuClean 统一错误类型
 #[derive(Debug, Error)]
 pub enum RoomError {
     #[error("路径不存在: {0}")]

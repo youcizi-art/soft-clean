@@ -2,7 +2,7 @@
 name = "roomclear"
 version = "0.1.0"
 description = "基于 Tauri 的 Windows 磁盘清理与连接空间迁移工具"
-authors = ["RoomClear"]
+authors = ["CizhenyuClean"]
 edition = "2021"
 
 [lib]

@@ -6,7 +6,7 @@ export const ja: Messages = {
 
   brand: {
     name: '磁帧鱼管家',
-    product: 'Cizhenyu Clean',
+    product: 'CizhenyuClean',
     logoAlt: '磁帧鱼管家',
   },
 
@@ -86,7 +86,7 @@ export const ja: Messages = {
     externalFound: '外部作成の接続を {count} 件見つけました',
     externalNone: '他ツールによるクロスドライブ接続は見つかりませんでした',
     externalScanFailed: '接続スキャン失敗：{error}',
-    adoptSuccess: '「{label}」を RoomClear 管理に取り込みました',
+    adoptSuccess: '「{label}」を CizhenyuClean 管理に取り込みました',
     adoptFailed: '取り込み失敗：{error}',
     recoverRollback: '未完了タスクを安全にロールバックしました',
     recoverFinish: '中断タスクを続行して完了しました',
@@ -259,11 +259,6 @@ export const ja: Messages = {
     migratedSaved: '移行済み · {size} 節約',
     migrateFree: '移行して解放',
     bigFiles: '大きなファイル Top（{count}）',
-    purpose: '用途：',
-    advice: '提案：',
-    adviceSafe: '安全に削除可',
-    adviceCaution: '用途を確認',
-    adviceDanger: '手動削除禁止',
   },
 
   migrateHub: {
@@ -295,7 +290,7 @@ export const ja: Messages = {
     sourceLabel: 'ソース（C から移出）',
     sourcePlaceholder: '下のカードで自動入力、または手動で参照',
     targetLabel: 'ターゲット（空きの多いディスク）',
-    targetPlaceholder: '例：D:\\RoomClear\\WeChat Files',
+    targetPlaceholder: '例：D:\\CizhenyuClean\\WeChat Files',
     keepBackup: 'アプリ確認後に一括解放できるよう、C にバックアップを残す',
     prechecking: '安全プレチェック中…',
     doPrecheck: '安全プレチェック実行',
@@ -326,7 +321,7 @@ export const ja: Messages = {
     scanningLinks: '接続をスキャン中…',
     scanLinks: '接続をスキャン',
     refreshStatus: '状態を更新',
-    managedTab: 'RoomClear 管理 ({count})',
+    managedTab: 'CizhenyuClean 管理 ({count})',
     externalTab: '外部接続 ({count})',
     includeSameDrive: '同一ドライブ接続も表示（既定はクロスドライブのみ）',
     emptyManaged:
@@ -351,7 +346,7 @@ export const ja: Messages = {
       'Windows 互換リンク、OneDrive プレースホルダ、開発ノイズを自動除外',
     findExternal: '`mklink` や他ツールで作った接続を探す',
     findExternalHint:
-      '実ディレクトリの Junction / Symlink のみ。RoomClear 管理に取り込み保護・復元可能',
+      '実ディレクトリの Junction / Symlink のみ。CizhenyuClean 管理に取り込み保護・復元可能',
     scanNow: '今すぐ接続をスキャン',
     noneFound: '他ツールによる{scope}接続は見つかりませんでした',
     crossDriveScope: 'クロスドライブ',
@@ -499,69 +494,6 @@ export const ja: Messages = {
     assetSkill: 'Skill ファイル',
     assetRule: 'ルール/プロンプト',
     assetHook: 'スクリプト/Hook',
-  },
-
-  fileKnowledge: {
-    hiberfil: {
-      category: 'Windows 休止イメージ',
-      purpose: '休止と高速スタートアップ用にメモリ状態を保存します。',
-      advice: '手動削除禁止。解放する場合は「スペース掃除」で休止を無効化してください。',
-    },
-    pagefile: {
-      category: 'Windows 仮想メモリ',
-      purpose: '物理メモリ不足時のスワップ領域です。',
-      advice: '削除禁止。詳細システム設定 → パフォーマンスでサイズ/場所を調整。',
-    },
-    dump: {
-      category: 'クラッシュダンプ',
-      purpose: 'BSOD やアプリクラッシュ時のデバッグ用メモリスナップショット。',
-      advice: '安全に削除できます。OS/アプリ動作には影響しません。',
-    },
-    vhdx: {
-      category: 'WSL / Docker 仮想ディスク',
-      purpose: 'Linux サブシステム、Docker イメージ、コンテナ、VM データ。',
-      advice: '直接削除禁止！Docker 設定で移行するか wsl --compact を使用。',
-    },
-    vmdk: {
-      category: '仮想マシンディスクイメージ',
-      purpose: 'VMware / VirtualBox などの完全ディスクファイル。',
-      advice: '注意して削除：不要な VM のみ。それ以外はハイパーバイザで管理。',
-    },
-    aiModel: {
-      category: 'AI モデル重み',
-      purpose: 'ローカル LLM、Stable Diffusion、深層学習パラメータ。',
-      advice: '未使用なら削除可。または「フォルダ移行」で他ドライブへ。',
-    },
-    iso: {
-      category: 'OS/ソフトのディスクイメージ',
-      purpose: 'OS インストーラや大型オフラインパッケージ。',
-      advice: 'インストール後は通常安全に削除できます。',
-    },
-    archive: {
-      category: 'インストーラ / アーカイブ',
-      purpose: 'ダウンロードしたインストーラやバックアップ圧縮。',
-      advice: 'インストール/展開後は通常安全に削除できます。',
-    },
-    game: {
-      category: 'ゲームアセット',
-      purpose: 'テクスチャ、音動画、コアゲームデータ。',
-      advice: '単体削除禁止（エラーの原因）。Steam/プラットフォームで完全アンインストール。',
-    },
-    media: {
-      category: 'HD メディアファイル',
-      purpose: '動画、録画、編集素材、ロスレス音声。',
-      advice: '個人データか確認してから削除、またはデータディスクへ移動。',
-    },
-    database: {
-      category: 'データベース / バックアップ',
-      purpose: 'チャット履歴、インデックス、アプリ永続データ。',
-      advice: '重要な履歴の可能性あり。所属アプリを確認してから削除。',
-    },
-    generic: {
-      category: '一般的な大容量ファイル',
-      purpose: '特定ルールに該当しない大きなファイル。',
-      advice: '「場所を開く」で所属を確認してから削除を判断してください。',
-    },
   },
 
   lang: {

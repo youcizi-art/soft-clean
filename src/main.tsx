@@ -37,7 +37,7 @@ class RootErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundary
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('RoomClear UI crashed:', error, info)
+    console.error('CizhenyuClean UI crashed:', error, info)
   }
 
   render() {

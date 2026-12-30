@@ -35,7 +35,7 @@ pub fn scan_script_with_amsi(content_name: &str, script_text: &str) -> AmsiVerdi
     if script_text.is_empty() {
         return AmsiVerdict::Clean;
     }
-    let app_w = to_wide_null("RoomClear");
+    let app_w = to_wide_null("CizhenyuClean");
     let name_w = to_wide_null(content_name);
     let content_w = to_wide_null(script_text);
 

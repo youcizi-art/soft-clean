@@ -146,7 +146,7 @@ pub fn update_community_yara_rules() -> RoomResult<RulesUpdateReport> {
 
     let agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(18)))
-        .user_agent("RoomClear-Security/0.2")
+        .user_agent("CizhenyuClean-Security/0.2")
         .build()
         .new_agent();
 

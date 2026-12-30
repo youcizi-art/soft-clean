@@ -1,7 +1,7 @@
 //! 安全隔离区管理（移入隔离 / 一键还原 / 彻底销毁）
 //!
 //! 所有被隔离文件均封装为 `RCQ1` 魔数头 + XOR 去可执行化格式存入
-//! `%LOCALAPPDATA%\RoomClear\quarantine\`，避免隔离后被误点运行或引发其他杀软冲突。
+//! `%LOCALAPPDATA%\CizhenyuClean\quarantine\`，避免隔离后被误点运行或引发其他杀软冲突。
 
 use std::fs::{self, File};
 use std::io::Write;

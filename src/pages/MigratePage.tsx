@@ -70,7 +70,7 @@ export function MigratePage({
   const nonSystemDrive = drives.find((d) => !d.root.toUpperCase().startsWith('C:'))?.root || 'D:\\'
   const [sourcePath, setSourcePath] = useState(initialSource)
   const [targetPath, setTargetPath] = useState(() =>
-    initialSource ? `${nonSystemDrive}RoomClear\\${basename(initialSource)}` : '',
+    initialSource ? `${nonSystemDrive}CizhenyuClean\\${basename(initialSource)}` : '',
   )
   const [label, setLabel] = useState('')
   const [activeCategory, setActiveCategory] = useState(CATEGORY_ALL)
@@ -83,7 +83,7 @@ export function MigratePage({
   useEffect(() => {
     if (initialSource) {
       setSourcePath(initialSource)
-      setTargetPath(`${nonSystemDrive}RoomClear\\${basename(initialSource)}`)
+      setTargetPath(`${nonSystemDrive}CizhenyuClean\\${basename(initialSource)}`)
       setReport(null)
     }
   }, [initialSource, nonSystemDrive])
@@ -129,7 +129,7 @@ export function MigratePage({
     })
     if (typeof picked === 'string') {
       setSourcePath(picked)
-      setTargetPath(`${nonSystemDrive}RoomClear\\${basename(picked)}`)
+      setTargetPath(`${nonSystemDrive}CizhenyuClean\\${basename(picked)}`)
       setReport(null)
     }
   }
@@ -151,7 +151,7 @@ export function MigratePage({
     const localized = localizePreset(preset, t)
     setSourcePath(preset.path)
     setLabel(localized.label)
-    setTargetPath(`${nonSystemDrive}RoomClear\\${basename(preset.path)}`)
+    setTargetPath(`${nonSystemDrive}CizhenyuClean\\${basename(preset.path)}`)
     setReport(null)
     setErrorMsg(null)
   }

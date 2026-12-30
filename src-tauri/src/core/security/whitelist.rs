@@ -1,6 +1,6 @@
 //! 基于 SHA-256 绑定的安全白名单（防误报且防篡改）
 //!
-//! 持久化于 `%LOCALAPPDATA%\RoomClear\security_whitelist.json`。
+//! 持久化于 `%LOCALAPPDATA%\CizhenyuClean\security_whitelist.json`。
 //! 信任记录同时绑定文件路径与 SHA-256；一旦文件后续被恶意修改导致哈希变化，
 //! 白名单自动失效并恢复告警，避免形成安全后门。
 

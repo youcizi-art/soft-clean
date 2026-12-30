@@ -680,7 +680,7 @@ export const contentEn = {
     yaraExtOnly: 'Only .yar or .yara rule files can be imported',
     driveRootForbidden: 'Drive roots cannot be migrated; moving them would crash the system',
     sourceNotFolder: 'Source does not exist or is not a valid folder',
-    targetNotDriveRoot: 'Target cannot be a drive root; specify a subfolder (e.g. D:\\RoomClear\\...)',
+    targetNotDriveRoot: 'Target cannot be a drive root; specify a subfolder (e.g. D:\\CizhenyuClean\\...)',
     sameVolume: 'Target and source are on the same volume; migrate cannot free C: space',
     parentChildPaths: 'Source and target cannot have a parent/child relationship',
     targetNotEmpty: 'Target already exists and is not empty; choose a new path',

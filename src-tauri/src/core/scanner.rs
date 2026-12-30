@@ -646,6 +646,16 @@ where
                 it.skip_current_dir();
                 continue;
             }
+            // 用户级安装目录（如 %LOCALAPPDATA%\Programs\…），不可当作闲置安装包扫描
+            if name_lower == "programs"
+                && p.parent()
+                    .and_then(|par| par.file_name())
+                    .map(|n| n.to_string_lossy().eq_ignore_ascii_case("local"))
+                    .unwrap_or(false)
+            {
+                it.skip_current_dir();
+                continue;
+            }
             if name_lower == ".git" || name_lower == ".net" {
                 it.skip_current_dir();
                 continue;
@@ -738,14 +748,25 @@ where
             continue;
         }
 
-        // 旧安装包（.msi / .msix / .iso 或明显安装包命名的 .exe，超过 7 天且 >= 10 MB）
+        // 旧安装包（.msi / .msix / .iso，或下载/临时区且名称明显为安装包的 .exe）
+        // 注意：禁止用“浅层目录 + 大 exe”误判已安装程序
+        let in_disposable_tree = norm.contains("\\downloads\\")
+            || norm.contains("\\download\\")
+            || norm.contains("\\desktop\\")
+            || norm.contains("\\temp\\")
+            || norm.contains("\\tmp\\")
+            || norm.contains("\\$recycle.bin\\");
+        let looks_like_installer_name = name_lower.contains("setup")
+            || name_lower.contains("installer")
+            || name_lower.contains("install_")
+            || name_lower.contains("-install")
+            || name_lower.contains("_install")
+            || name_lower.starts_with("install");
         let is_installer_ext = matches!(ext.as_str(), "msi" | "msix" | "msixbundle" | "iso")
             || (ext == "exe"
                 && len >= 15 * 1024 * 1024
-                && (name_lower.contains("setup")
-                    || name_lower.contains("install")
-                    || name_lower.contains("update")
-                    || entry.depth() <= 2));
+                && in_disposable_tree
+                && looks_like_installer_name);
         if is_installer_ext && len >= 10 * 1024 * 1024 && cutoff_7d.map_or(true, |c| mtime <= c) {
             if installer_items.len() < 50 {
                 let days = now

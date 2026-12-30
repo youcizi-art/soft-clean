@@ -5,9 +5,9 @@ export const en: Messages = {
   content: contentEn,
 
   brand: {
-    name: 'Cizhenyu Manager',
-    product: 'Cizhenyu Clean',
-    logoAlt: 'Cizhenyu Manager',
+    name: 'CizhenyuClean',
+    product: 'CizhenyuClean',
+    logoAlt: 'CizhenyuClean',
   },
 
   common: {
@@ -87,7 +87,7 @@ export const en: Messages = {
     externalFound: 'Found {count} externally created link(s)',
     externalNone: 'No cross-drive links created by other tools found',
     externalScanFailed: 'Failed to scan links: {error}',
-    adoptSuccess: 'Adopted “{label}” into RoomClear management',
+    adoptSuccess: 'Adopted “{label}” into CizhenyuClean management',
     adoptFailed: 'Failed to adopt link: {error}',
     recoverRollback: 'Incomplete task safely rolled back',
     recoverFinish: 'Interrupted task continued to completion',
@@ -261,11 +261,6 @@ export const en: Messages = {
     migratedSaved: 'Migrated · saved {size}',
     migrateFree: 'Migrate to free space',
     bigFiles: 'Top large files ({count})',
-    purpose: 'Purpose: ',
-    advice: 'Advice: ',
-    adviceSafe: 'Safe to delete',
-    adviceCaution: 'Confirm usage first',
-    adviceDanger: 'Do not delete manually',
   },
 
   migrateHub: {
@@ -297,7 +292,7 @@ export const en: Messages = {
     sourceLabel: 'Source (move off C:)',
     sourcePlaceholder: 'Pick a preset card below, or browse manually',
     targetLabel: 'Target (larger disk)',
-    targetPlaceholder: 'e.g. D:\\RoomClear\\WeChat Files',
+    targetPlaceholder: 'e.g. D:\\CizhenyuClean\\WeChat Files',
     keepBackup:
       'Keep a C: backup until apps work, then free space in one click',
     prechecking: 'Running safety precheck…',
@@ -329,7 +324,7 @@ export const en: Messages = {
     scanningLinks: 'Scanning links…',
     scanLinks: 'Scan links',
     refreshStatus: 'Refresh status',
-    managedTab: 'RoomClear managed ({count})',
+    managedTab: 'CizhenyuClean managed ({count})',
     externalTab: 'External links ({count})',
     includeSameDrive: 'Also show same-drive links (default: cross-drive only)',
     emptyManaged:
@@ -354,7 +349,7 @@ export const en: Messages = {
       'Filters Windows built-in compat links, OneDrive placeholders, and dev noise',
     findExternal: 'Find links created with `mklink` or other tools',
     findExternalHint:
-      'Only real directory Junction / Symlink—adopt into RoomClear for protection & restore',
+      'Only real directory Junction / Symlink—adopt into CizhenyuClean for protection & restore',
     scanNow: 'Scan links now',
     noneFound: 'No {scope}links created by other tools found',
     crossDriveScope: 'cross-drive ',
@@ -506,75 +501,6 @@ export const en: Messages = {
     assetSkill: 'Skill file',
     assetRule: 'Rules / prompts',
     assetHook: 'Script / Hook',
-  },
-
-  fileKnowledge: {
-    hiberfil: {
-      category: 'Windows hibernation image',
-      purpose: 'Stores memory state for hibernate and fast startup.',
-      advice:
-        'Do not delete manually; use Cleanup → Disable hibernation to reclaim space.',
-    },
-    pagefile: {
-      category: 'Windows virtual memory',
-      purpose: 'System swap when physical RAM is insufficient.',
-      advice:
-        'Do not delete; adjust size/location in Advanced System Settings → Performance.',
-    },
-    dump: {
-      category: 'Crash dump files',
-      purpose: 'Debug memory snapshots from BSODs or app crashes.',
-      advice: 'Safe to delete; will not affect OS or apps.',
-    },
-    vhdx: {
-      category: 'WSL / Docker virtual disk',
-      purpose: 'Holds Linux subsystem, Docker images, containers, or VMs.',
-      advice:
-        'Do not delete directly! Migrate in Docker settings or use wsl --compact.',
-    },
-    vmdk: {
-      category: 'Virtual machine disk image',
-      purpose: 'Full disk files for VMware / VirtualBox and similar.',
-      advice:
-        'Delete with care: only if the VM is obsolete; otherwise manage inside the hypervisor.',
-    },
-    aiModel: {
-      category: 'AI model weights',
-      purpose: 'Local LLM, Stable Diffusion, or deep-learning parameters.',
-      advice:
-        'Safe to delete if unused, or move via Migrate to another disk.',
-    },
-    iso: {
-      category: 'OS / software disc image',
-      purpose: 'OS installers or large offline packages.',
-      advice: 'Usually safe to delete after installation.',
-    },
-    archive: {
-      category: 'Installer / archive',
-      purpose: 'Downloaded installers or backup archives.',
-      advice: 'Usually safe to delete after install or extract.',
-    },
-    game: {
-      category: 'Game asset pack',
-      purpose: 'Textures, audio/video, or core game data.',
-      advice:
-        'Never delete pieces alone—uninstall the game fully via Steam/platform.',
-    },
-    media: {
-      category: 'HD media files',
-      purpose: 'Movies, recordings, edits, or lossless audio.',
-      advice: 'Confirm personal data first; delete or move to a data disk.',
-    },
-    database: {
-      category: 'Database / backup',
-      purpose: 'Chat history, indexes, or app persistent data.',
-      advice: 'Delete carefully—may hold important history; confirm the app first.',
-    },
-    generic: {
-      category: 'Large file (generic)',
-      purpose: 'Large file that matched no specific system rule.',
-      advice: 'Reveal the file first to confirm ownership before deleting.',
-    },
   },
 
   lang: {

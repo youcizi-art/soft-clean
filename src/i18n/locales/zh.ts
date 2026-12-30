@@ -1,6 +1,6 @@
 /**
  * Chinese (source) locale — Messages type is inferred from this file.
- * Values match the existing RoomClear Chinese UI.
+ * Values match the existing CizhenyuClean Chinese UI.
  */
 import { contentZh } from './contentZh'
 
@@ -9,7 +9,7 @@ export const zh = {
 
   brand: {
     name: '磁帧鱼管家',
-    product: 'Cizhenyu Clean',
+    product: 'CizhenyuClean',
     logoAlt: '磁帧鱼管家',
   },
 
@@ -88,7 +88,7 @@ export const zh = {
     externalFound: '发现 {count} 个外部构建的连接',
     externalNone: '未发现其他方式构建的跨盘连接',
     externalScanFailed: '扫描连接失败：{error}',
-    adoptSuccess: '已将「{label}」纳入 RoomClear 托管',
+    adoptSuccess: '已将「{label}」纳入 CizhenyuClean 托管',
     adoptFailed: '纳入托管失败：{error}',
     recoverRollback: '已安全回滚未完成任务',
     recoverFinish: '已继续完成中断任务',
@@ -261,11 +261,6 @@ export const zh = {
     migratedSaved: '已迁移 · 省 {size}',
     migrateFree: '迁移释放',
     bigFiles: 'Top 大文件（共 {count} 个）',
-    purpose: '作用：',
-    advice: '建议：',
-    adviceSafe: '可安全删除',
-    adviceCaution: '需确认用途',
-    adviceDanger: '禁止手动删除',
   },
 
   migrateHub: {
@@ -297,7 +292,7 @@ export const zh = {
     sourceLabel: '源目录（C 盘迁出）',
     sourcePlaceholder: '点下方精选卡片自动填入，或手动浏览',
     targetLabel: '目标目录（空间更大的盘）',
-    targetPlaceholder: '例如：D:\\RoomClear\\WeChat Files',
+    targetPlaceholder: '例如：D:\\CizhenyuClean\\WeChat Files',
     keepBackup: '暂留 C 盘备份（验证软件运行正常后再一键清除释放空间）',
     prechecking: '正在安全预检…',
     doPrecheck: '执行安全预检',
@@ -328,7 +323,7 @@ export const zh = {
     scanningLinks: '正在扫描连接…',
     scanLinks: '扫描连接',
     refreshStatus: '刷新状态',
-    managedTab: 'RoomClear 托管 ({count})',
+    managedTab: 'CizhenyuClean 托管 ({count})',
     externalTab: '外部连接发现 ({count})',
     includeSameDrive: '同时显示同盘连接（默认仅显示跨盘省空间连接）',
     emptyManaged:
@@ -353,7 +348,7 @@ export const zh = {
       '自动过滤 Windows 内置兼容链接、OneDrive 占位符与开发依赖噪音',
     findExternal: '查找通过 `mklink` 或其他工具建立的连接',
     findExternalHint:
-      '仅识别真实目录型 Junction / Symlink，可一键纳入 RoomClear 托管保护并支持还原',
+      '仅识别真实目录型 Junction / Symlink，可一键纳入 CizhenyuClean 托管保护并支持还原',
     scanNow: '立即扫描连接',
     noneFound: '未发现其他方式构建的{scope}连接',
     crossDriveScope: '跨盘',
@@ -498,69 +493,6 @@ export const zh = {
     assetSkill: 'Skill 文件',
     assetRule: '规则/提示词',
     assetHook: '脚本/Hook',
-  },
-
-  fileKnowledge: {
-    hiberfil: {
-      category: 'Windows 休眠镜像',
-      purpose: '用于系统休眠与快速启动保存内存状态。',
-      advice: '禁止手动硬删；如需释放请在“空间清理”中点击关闭休眠。',
-    },
-    pagefile: {
-      category: 'Windows 虚拟内存',
-      purpose: '物理内存不足时由系统用作交换空间。',
-      advice: '禁止删除，可在系统“高级系统设置 → 性能”中调整位置或大小。',
-    },
-    dump: {
-      category: '蓝屏/崩溃转储文件',
-      purpose: '系统蓝屏或程序崩溃时保存的调试内存快照。',
-      advice: '可安全删除，不会影响系统与软件运行。',
-    },
-    vhdx: {
-      category: 'WSL / Docker 虚拟硬盘',
-      purpose: '存放 Linux 子系统、Docker 镜像、容器或虚拟机数据。',
-      advice: '禁止直接删除！建议在 Docker 设置中迁移或使用 wsl --compact 回收空间。',
-    },
-    vmdk: {
-      category: '虚拟机磁盘镜像',
-      purpose: 'VMware / VirtualBox 等虚拟机的完整磁盘文件。',
-      advice: '谨慎删除：若虚拟机已废弃可清理，否则请在虚拟机软件中管理。',
-    },
-    aiModel: {
-      category: 'AI 大模型权重文件',
-      purpose: '本地部署的 LLM、Stable Diffusion 或深度学习模型参数。',
-      advice: '确认不再使用该模型后可安全删除，或通过“目录迁移”挪至其他盘。',
-    },
-    iso: {
-      category: '系统/软件光盘镜像',
-      purpose: '操作系统安装镜像或大型离线安装包。',
-      advice: '安装完成后通常可安全删除。',
-    },
-    archive: {
-      category: '安装包 / 压缩归档',
-      purpose: '下载的安装程序或备份压缩包。',
-      advice: '如已安装或已解压备份，通常可安全删除。',
-    },
-    game: {
-      category: '游戏资源包',
-      purpose: '游戏贴图、音视频或核心数据包。',
-      advice: '切勿单独删除（会导致游戏报错），请通过 Steam/平台完整卸载游戏。',
-    },
-    media: {
-      category: '高清音视频文件',
-      purpose: '影片、录屏、剪辑素材或无损音频。',
-      advice: '请自行确认是否为个人资料，不再需要可删除或移至数据盘。',
-    },
-    database: {
-      category: '数据库 / 备份文件',
-      purpose: '聊天记录、索引或应用程序持久化数据。',
-      advice: '谨慎删除：可能包含重要历史记录，建议先确认所属软件。',
-    },
-    generic: {
-      category: '通用大文件',
-      purpose: '未命中特定系统规则的独立大文件。',
-      advice: '建议先点击“定位文件”确认所属软件或个人资料后再决定删除。',
-    },
   },
 
   lang: {

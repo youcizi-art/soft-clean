@@ -853,7 +853,7 @@ export const contentEs = {
     "yaraExtOnly": "Solo se pueden importar archivos de reglas .yar o .yara",
     "driveRootForbidden": "No se pueden migrar las raíces de unidad; moverlas provocaría un fallo del sistema",
     "sourceNotFolder": "El origen no existe o no es una carpeta válida",
-    "targetNotDriveRoot": "El destino no puede ser la raíz de una unidad; indique una subcarpeta (p. ej. D:\\RoomClear\\...)",
+    "targetNotDriveRoot": "El destino no puede ser la raíz de una unidad; indique una subcarpeta (p. ej. D:\\CizhenyuClean\\...)",
     "sameVolume": "El destino y el origen están en el mismo volumen; la migración no libera espacio en C:",
     "parentChildPaths": "El origen y el destino no pueden tener relación padre/hijo",
     "targetNotEmpty": "El destino ya existe y no está vacío; elija una ruta nueva",

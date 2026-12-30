@@ -15,7 +15,7 @@ export const LOCALES: LocaleMeta[] = [
   { code: 'es', nativeLabel: 'Español', tag: 'es-ES' },
 ]
 
-export const LOCALE_STORAGE_KEY = 'roomclear.locale'
+export const LOCALE_STORAGE_KEY = 'cizhenyuclean.locale'
 
 export const LOCALE_TAG: Record<Locale, string> = {
   zh: 'zh-CN',

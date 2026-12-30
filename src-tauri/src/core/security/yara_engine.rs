@@ -2,7 +2,7 @@
 //!
 //! - 收紧内置规则条件，消除跨全文松散匹配误报；
 //! - 通过 `scope = "script_or_binary"` 避免把纯 Markdown 说明文档误报为活跃木马；
-//! - 自动加载 `%LOCALAPPDATA%\RoomClear\rules\` 目录下的自定义或社区开源 `.yar`/`.yara` 规则。
+//! - 自动加载 `%LOCALAPPDATA%\CizhenyuClean\rules\` 目录下的自定义或社区开源 `.yar`/`.yara` 规则。
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -19,7 +19,7 @@ use crate::core::security::models::{
 
 /// 内置精选高精准 YARA 规则（开箱即用，离线运行）
 const BUILTIN_YARA_RULES: &str = r#"
-rule RoomClear_EICAR_Test_File {
+rule CizhenyuClean_EICAR_Test_File {
     meta:
         rule_id = "YARA-TEST-001"
         title = "EICAR 标准反病毒测试样本"
@@ -34,7 +34,7 @@ rule RoomClear_EICAR_Test_File {
         $eicar
 }
 
-rule RoomClear_PowerShell_Download_Cradle {
+rule CizhenyuClean_PowerShell_Download_Cradle {
     meta:
         rule_id = "YARA-PS-001"
         title = "PowerShell 远程下载并内存执行木马特征"
@@ -57,7 +57,7 @@ rule RoomClear_PowerShell_Download_Cradle {
         ($wc and any of ($dl*) and any of ($iex*)) or ($bypass and $hidden and ($dl1 or $dl2) and $http)
 }
 
-rule RoomClear_Reverse_Shell_Payload {
+rule CizhenyuClean_Reverse_Shell_Payload {
     meta:
         rule_id = "YARA-REV-001"
         title = "疑似反弹 Shell 后门载荷"
@@ -80,7 +80,7 @@ rule RoomClear_Reverse_Shell_Payload {
         ($bash1 and $bash2) or ($py1 and $py2 and $py3 and $sh) or ($ps1 and $ps2 and $ps3)
 }
 
-rule RoomClear_Credential_Stealer_Script {
+rule CizhenyuClean_Credential_Stealer_Script {
     meta:
         rule_id = "YARA-STEAL-001"
         title = "疑似浏览器凭据窃密脚本特征"
@@ -98,7 +98,7 @@ rule RoomClear_Credential_Stealer_Script {
         $chrome and ($dpapi or $discord or $tg)
 }
 
-rule RoomClear_Suspicious_Batch_Dropper {
+rule CizhenyuClean_Suspicious_Batch_Dropper {
     meta:
         rule_id = "YARA-BAT-001"
         title = "可疑批处理/MSHTA 静默下载释放器"
@@ -128,7 +128,7 @@ pub struct CompiledYaraBundle {
     pub custom_count: usize,
 }
 
-/// 自定义 YARA 规则目录 `%LOCALAPPDATA%\RoomClear\rules`
+/// 自定义 YARA 规则目录 `%LOCALAPPDATA%\CizhenyuClean\rules`
 pub fn custom_rules_dir() -> PathBuf {
     app_data_dir().join("rules")
 }

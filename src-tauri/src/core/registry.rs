@@ -1,6 +1,6 @@
 //! 迁移台账与 WAL 崩溃恢复日志管理
 //!
-//! 统一存储于 `%LOCALAPPDATA%\RoomClear\`：
+//! 统一存储于 `%LOCALAPPDATA%\CizhenyuClean\`：
 //! - `migrations.json`：已迁移的连接台账
 //! - `journal.json`：原子迁移过程 WAL 日志（每次状态切换先写 .tmp 再原子覆盖）
 
@@ -73,12 +73,12 @@ pub struct JournalEntry {
     pub updated_at: String,
 }
 
-/// 获取应用数据目录 `%LOCALAPPDATA%\RoomClear`
+/// 获取应用数据目录 `%LOCALAPPDATA%\CizhenyuClean`
 pub fn app_data_dir() -> PathBuf {
     if let Ok(local) = std::env::var("LOCALAPPDATA") {
-        PathBuf::from(local).join("RoomClear")
+        PathBuf::from(local).join("CizhenyuClean")
     } else {
-        std::env::temp_dir().join("RoomClear")
+        std::env::temp_dir().join("CizhenyuClean")
     }
 }
 

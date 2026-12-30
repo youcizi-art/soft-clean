@@ -314,7 +314,7 @@ mod tests {
 
         // 在线系统盘下明确不存在的路径应识别为死链
         assert!(is_confirmed_broken_target(
-            r"C:\__roomclear_nonexistent_dir_99999__\missing.exe"
+            r"C:\__cizhenyuclean_nonexistent_dir_99999__\missing.exe"
         ));
 
         // 真实存在的系统目录不应判为死链

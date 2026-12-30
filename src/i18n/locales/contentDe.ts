@@ -853,7 +853,7 @@ export const contentDe = {
     "yaraExtOnly": "Nur .yar- oder .yara-Regeldateien können importiert werden",
     "driveRootForbidden": "Laufwerksstämme können nicht migriert werden; Verschieben würde das System zerstören",
     "sourceNotFolder": "Quelle existiert nicht oder ist kein gültiger Ordner",
-    "targetNotDriveRoot": "Ziel darf kein Laufwerksstamm sein; Unterordner angeben (z. B. D:\\RoomClear\\...)",
+    "targetNotDriveRoot": "Ziel darf kein Laufwerksstamm sein; Unterordner angeben (z. B. D:\\CizhenyuClean\\...)",
     "sameVolume": "Ziel und Quelle liegen auf demselben Volume; Migration gibt keinen C:-Speicher frei",
     "parentChildPaths": "Quelle und Ziel dürfen keine Eltern-/Kind-Beziehung haben",
     "targetNotEmpty": "Ziel existiert bereits und ist nicht leer; neuen Pfad wählen",

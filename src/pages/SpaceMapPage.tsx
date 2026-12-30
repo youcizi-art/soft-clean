@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
+import { motion } from 'motion/react'
 import {
   AlertTriangle,
   ArrowLeft,
@@ -15,7 +15,6 @@ import {
 } from 'lucide-react'
 import type { DriveSummary, MigrationRiskLevel, SpaceNode, SpaceScanResult } from '../types'
 import { formatBytes } from '../utils/format'
-import { identifyBigFile, type FileAdviceLevel } from '../utils/fileKnowledge'
 import { ShimmerButton } from '../components/MotionPrimitives'
 import { SpaceDonutChart } from '../components/SpaceDonutChart'
 import { Drive3DIcon } from '../components/ModuleIcons'
@@ -43,12 +42,6 @@ const RISK_STYLE: Record<MigrationRiskLevel, string> = {
   forbidden: 'bg-rose-500/15 text-rose-700 border-rose-500/30',
 }
 
-const ADVICE_CLASS: Record<FileAdviceLevel, string> = {
-  safe: 'bg-emerald-400/20 text-emerald-300',
-  caution: 'bg-amber-400/20 text-amber-300',
-  danger: 'bg-rose-400/20 text-rose-300',
-}
-
 /**
  * 空间地图：首页选盘分析，结果在独立页面展示
  */
@@ -71,16 +64,6 @@ export function SpaceMapPage({
   )
   const [navStack, setNavStack] = useState<SpaceNode[]>([])
   const [hoveredPath, setHoveredPath] = useState<string | null>(null)
-  const [hoveredFile, setHoveredFile] = useState<{ fullPath: string; sizeBytes: number } | null>(
-    null,
-  )
-  const [fileTipPos, setFileTipPos] = useState<{ top: number; left: number } | null>(null)
-
-  const adviceStyle: Record<FileAdviceLevel, { label: string; className: string }> = {
-    safe: { label: t('spaceMap.adviceSafe'), className: ADVICE_CLASS.safe },
-    caution: { label: t('spaceMap.adviceCaution'), className: ADVICE_CLASS.caution },
-    danger: { label: t('spaceMap.adviceDanger'), className: ADVICE_CLASS.danger },
-  }
 
   useEffect(() => {
     if (!initialDrive) return
@@ -108,8 +91,6 @@ export function SpaceMapPage({
     setResultDrive(selectedDrive)
     setNavStack([])
     setHoveredPath(null)
-    setHoveredFile(null)
-    setFileTipPos(null)
     setView('result')
     onScan(selectedDrive)
   }
@@ -118,21 +99,8 @@ export function SpaceMapPage({
     setResultDrive(selectedDrive)
     setNavStack([])
     setHoveredPath(null)
-    setHoveredFile(null)
-    setFileTipPos(null)
     setView('result')
   }
-
-  const hoveredFileInfo = hoveredFile ? identifyBigFile(hoveredFile.fullPath) : null
-  const hoveredCategory = hoveredFileInfo
-    ? t(`fileKnowledge.${hoveredFileInfo.id}.category`)
-    : ''
-  const hoveredPurpose = hoveredFileInfo
-    ? t(`fileKnowledge.${hoveredFileInfo.id}.purpose`)
-    : ''
-  const hoveredAdvice = hoveredFileInfo
-    ? t(`fileKnowledge.${hoveredFileInfo.id}.advice`)
-    : ''
 
   // —— 分析结果页 ——
   if (view === 'result') {
@@ -336,82 +304,38 @@ export function SpaceMapPage({
                 </div>
               </div>
               <div className="divide-y divide-slate-100 max-h-[640px] overflow-y-auto">
-                {result.bigFiles.map((file) => {
-                  const info = identifyBigFile(file.fullPath)
-                  const category = t(`fileKnowledge.${info.id}.category`)
-                  return (
-                    <div
-                      key={file.fullPath}
-                      onMouseEnter={(e) => {
-                        const rect = e.currentTarget.getBoundingClientRect()
-                        const tipWidth = 248
-                        const left = Math.max(12, rect.left - tipWidth - 10)
-                        const top = Math.min(window.innerHeight - 160, Math.max(12, rect.top))
-                        setHoveredFile(file)
-                        setFileTipPos({ top, left })
-                      }}
-                      onMouseLeave={() => {
-                        setHoveredFile(null)
-                        setFileTipPos(null)
-                      }}
-                      className="group px-4 py-2.5 hover:bg-blue-50/50 transition-colors"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-slate-800 truncate">
-                          {file.fullPath.split(/[\\/]/).pop()}
-                        </span>
-                        <span className="text-xs font-bold text-slate-700 tabular-nums shrink-0">
-                          {formatBytes(file.sizeBytes)}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between gap-2 mt-1">
-                        <span className="text-[10px] text-slate-400 truncate">{category}</span>
-                        <button
-                          type="button"
-                          onClick={() => onRevealFile(file.fullPath)}
-                          className="opacity-0 group-hover:opacity-100 inline-flex items-center gap-1 text-[10px] text-blue-600 hover:underline shrink-0 cursor-pointer"
-                        >
-                          <FolderOpen className="w-3 h-3" />
-                          {t('common.locate')}
-                        </button>
-                      </div>
+                {result.bigFiles.map((file) => (
+                  <div
+                    key={file.fullPath}
+                    className="group px-4 py-2.5 hover:bg-blue-50/50 transition-colors"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-slate-800 truncate">
+                        {file.fullPath.split(/[\\/]/).pop()}
+                      </span>
+                      <span className="text-xs font-bold text-slate-700 tabular-nums shrink-0">
+                        {formatBytes(file.sizeBytes)}
+                      </span>
                     </div>
-                  )
-                })}
+                    <div className="flex items-center justify-between gap-2 mt-1">
+                      <span className="text-[10px] text-slate-400 truncate" title={file.fullPath}>
+                        {file.fullPath}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onRevealFile(file.fullPath)}
+                        className="opacity-0 group-hover:opacity-100 inline-flex items-center gap-1 text-[10px] text-blue-600 hover:underline shrink-0 cursor-pointer"
+                      >
+                        <FolderOpen className="w-3 h-3" />
+                        {t('common.locate')}
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
         )}
-
-        <AnimatePresence>
-          {hoveredFile && hoveredFileInfo && fileTipPos && (
-            <motion.div
-              initial={{ opacity: 0, y: 4, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 4, scale: 0.98 }}
-              transition={{ duration: 0.14 }}
-              style={{ top: fileTipPos.top, left: fileTipPos.left }}
-              className="fixed z-[90] w-[240px] rounded-2xl bg-slate-900/95 text-white px-3.5 py-3 shadow-2xl pointer-events-none"
-            >
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <span className="text-xs font-bold truncate">{hoveredCategory}</span>
-                <span
-                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold shrink-0 ${adviceStyle[hoveredFileInfo.level].className}`}
-                >
-                  {adviceStyle[hoveredFileInfo.level].label}
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-200 leading-relaxed">
-                <span className="text-slate-400">{t('spaceMap.purpose')}</span>
-                {hoveredPurpose}
-              </p>
-              <p className="text-[11px] text-slate-300 leading-relaxed mt-1.5">
-                <span className="text-slate-400">{t('spaceMap.advice')}</span>
-                {hoveredAdvice}
-              </p>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
     )
   }

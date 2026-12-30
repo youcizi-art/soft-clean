@@ -150,13 +150,13 @@ fn forbidden_protected_entries() -> Vec<(String, &'static str)> {
     }
     entries.push((
         trim_trailing_sep(&app_data_dir().to_string_lossy()).to_lowercase(),
-        "RoomClear 自身数据目录",
+        "CizhenyuClean 自身数据目录",
     ));
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
             entries.push((
                 trim_trailing_sep(&dir.to_string_lossy()).to_lowercase(),
-                "RoomClear 自身安装目录",
+                "CizhenyuClean 自身安装目录",
             ));
         }
     }
@@ -535,7 +535,7 @@ pub fn precheck_migration(source_raw: &str, target_raw: &str) -> RoomResult<Prec
 
     let target_str = trim_trailing_sep(&target.to_string_lossy());
     if target_str.len() <= 3 {
-        blocking.push("目标路径不能是盘符根目录，请指定子目录（例如 D:\\RoomClear\\...）".into());
+        blocking.push("目标路径不能是盘符根目录，请指定子目录（例如 D:\\CizhenyuClean\\...）".into());
     }
 
     let src_vol = extract_volume_root(resolved_source_path);
@@ -769,8 +769,8 @@ where
         .filter(|s| !s.trim().is_empty())
         .unwrap_or_else(|| source_name.to_string());
 
-    let temp_target = target_parent.join(format!(".__roomclear_tmp_{short_id}"));
-    let backup_path = source_parent.join(format!("{source_name}.__roomclear_bak_{short_id}"));
+    let temp_target = target_parent.join(format!(".__cizhenyuclean_tmp_{short_id}"));
+    let backup_path = source_parent.join(format!("{source_name}.__cizhenyuclean_bak_{short_id}"));
 
     let mut journal = JournalEntry {
         task_id: task_id.clone(),
@@ -1075,7 +1075,7 @@ where
     let source_parent = source
         .parent()
         .ok_or_else(|| RoomError::InvalidTarget("源目录缺少父目录".into()))?;
-    let restore_tmp = source_parent.join(format!(".__roomclear_restore_{}", &id[..8]));
+    let restore_tmp = source_parent.join(format!(".__cizhenyuclean_restore_{}", &id[..8]));
     let cancel = AtomicBool::new(false);
     let (copied_bytes, copied_files) = copy_dir_recursive(
         &target,
@@ -1526,7 +1526,7 @@ pub fn scan_external_links(include_same_drive: bool) -> Vec<ExternalLinkEntry> {
     entries
 }
 
-/// 将外部发现的跨盘目录连接纳入 RoomClear 台账托管（不移动文件，仅登记保护与后续管理）
+/// 将外部发现的跨盘目录连接纳入 CizhenyuClean 台账托管（不移动文件，仅登记保护与后续管理）
 pub fn adopt_external_link(
     source_raw: &str,
     label: Option<String>,

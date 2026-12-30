@@ -5,9 +5,9 @@ export const de: Messages = {
   content: contentDe,
 
   brand: {
-    name: 'Cizhenyu Manager',
-    product: 'Cizhenyu Clean',
-    logoAlt: 'Cizhenyu Manager',
+    name: 'CizhenyuClean',
+    product: 'CizhenyuClean',
+    logoAlt: 'CizhenyuClean',
   },
 
   common: {
@@ -87,7 +87,7 @@ export const de: Messages = {
     externalFound: '{count} externe Verknüpfung(en) gefunden',
     externalNone: 'Keine plattenübergreifenden Fremdverknüpfungen gefunden',
     externalScanFailed: 'Verknüpfungsscan fehlgeschlagen: {error}',
-    adoptSuccess: '„{label}“ in RoomClear übernommen',
+    adoptSuccess: '„{label}“ in CizhenyuClean übernommen',
     adoptFailed: 'Übernahme fehlgeschlagen: {error}',
     recoverRollback: 'Unvollständige Aufgabe sicher zurückgerollt',
     recoverFinish: 'Unterbrochene Aufgabe fortgesetzt und abgeschlossen',
@@ -262,11 +262,6 @@ export const de: Messages = {
     migratedSaved: 'Migriert · {size} gespart',
     migrateFree: 'Migrieren & freigeben',
     bigFiles: 'Top-Großdateien ({count})',
-    purpose: 'Zweck: ',
-    advice: 'Tipp: ',
-    adviceSafe: 'Sicher löschbar',
-    adviceCaution: 'Zweck prüfen',
-    adviceDanger: 'Nicht manuell löschen',
   },
 
   migrateHub: {
@@ -298,7 +293,7 @@ export const de: Messages = {
     sourceLabel: 'Quelle (von C:)',
     sourcePlaceholder: 'Voreinstellung unten oder manuell durchsuchen',
     targetLabel: 'Ziel (größeres Laufwerk)',
-    targetPlaceholder: 'z. B. D:\\RoomClear\\WeChat Files',
+    targetPlaceholder: 'z. B. D:\\CizhenyuClean\\WeChat Files',
     keepBackup:
       'C:-Backup behalten, bis Apps laufen—dann Platz mit einem Klick freigeben',
     prechecking: 'Sicherheitsprüfung läuft…',
@@ -330,7 +325,7 @@ export const de: Messages = {
     scanningLinks: 'Verknüpfungen werden gescannt…',
     scanLinks: 'Links scannen',
     refreshStatus: 'Status aktualisieren',
-    managedTab: 'RoomClear verwaltet ({count})',
+    managedTab: 'CizhenyuClean verwaltet ({count})',
     externalTab: 'Externe Links ({count})',
     includeSameDrive:
       'Auch gleiche-Laufwerk-Links zeigen (Standard: nur plattenübergreifend)',
@@ -511,75 +506,6 @@ export const de: Messages = {
     assetSkill: 'Skill-Datei',
     assetRule: 'Regeln / Prompts',
     assetHook: 'Skript / Hook',
-  },
-
-  fileKnowledge: {
-    hiberfil: {
-      category: 'Windows-Ruhezustandsabbild',
-      purpose: 'Speichert Speicherzustand für Ruhezustand und Schnellstart.',
-      advice:
-        'Nicht manuell löschen; unter Aufräumen → Ruhezustand deaktivieren Speicher freigeben.',
-    },
-    pagefile: {
-      category: 'Windows-Auslagerungsdatei',
-      purpose: 'System-Swap bei knappem physischem RAM.',
-      advice:
-        'Nicht löschen; Größe/Ort unter Erweiterte Systemeinstellungen → Leistung anpassen.',
-    },
-    dump: {
-      category: 'Absturzabbilder',
-      purpose: 'Debug-Speicherabbilder bei BSOD oder App-Abstürzen.',
-      advice: 'Sicher löschbar; beeinträchtigt OS/Apps nicht.',
-    },
-    vhdx: {
-      category: 'WSL- / Docker-Virtuelle Festplatte',
-      purpose: 'Enthält Linux-Subsystem, Docker-Images, Container oder VMs.',
-      advice:
-        'Nicht direkt löschen! In Docker migrieren oder wsl --compact nutzen.',
-    },
-    vmdk: {
-      category: 'VM-Festplattenabbild',
-      purpose: 'Vollständige Disks für VMware / VirtualBox usw.',
-      advice:
-        'Vorsichtig löschen: nur bei veralteter VM; sonst im Hypervisor verwalten.',
-    },
-    aiModel: {
-      category: 'KI-Modellgewichte',
-      purpose: 'Lokale LLM-, Stable-Diffusion- oder Deep-Learning-Parameter.',
-      advice:
-        'Löschen wenn ungenutzt, oder per Migration auf andere Platte.',
-    },
-    iso: {
-      category: 'OS- / Software-Image',
-      purpose: 'OS-Installer oder große Offline-Pakete.',
-      advice: 'Nach Installation meist sicher löschbar.',
-    },
-    archive: {
-      category: 'Installer / Archiv',
-      purpose: 'Heruntergeladene Installer oder Backup-Archive.',
-      advice: 'Nach Installation/Entpacken meist sicher löschbar.',
-    },
-    game: {
-      category: 'Spiel-Assets',
-      purpose: 'Texturen, Audio/Video oder Kern-Spieldaten.',
-      advice:
-        'Nicht einzeln löschen—Spiel vollständig über Steam/Plattform deinstallieren.',
-    },
-    media: {
-      category: 'HD-Mediendateien',
-      purpose: 'Filme, Aufnahmen, Schnittmaterial oder verlustfreies Audio.',
-      advice: 'Persönliche Daten prüfen; löschen oder auf Datenplatte verschieben.',
-    },
-    database: {
-      category: 'Datenbank / Backup',
-      purpose: 'Chatverlauf, Indizes oder App-Persistenzdaten.',
-      advice: 'Vorsichtig—kann wichtige Historie enthalten; App zuerst prüfen.',
-    },
-    generic: {
-      category: 'Große Datei (allgemein)',
-      purpose: 'Große Datei ohne spezifische Systemregel.',
-      advice: 'Zuerst anzeigen und Besitz klären, dann löschen.',
-    },
   },
 
   lang: {

@@ -853,7 +853,7 @@ export const contentJa = {
     "yaraExtOnly": ".yar または .yara 規則ファイルのみインポート可能",
     "driveRootForbidden": "ドライブルートは移行不可。移動するとシステムが破綻します",
     "sourceNotFolder": "転送元が存在しないか、有効なフォルダではありません",
-    "targetNotDriveRoot": "転送先をドライブルートにできません。サブフォルダを指定（例: D:\\RoomClear\\...）",
+    "targetNotDriveRoot": "転送先をドライブルートにできません。サブフォルダを指定（例: D:\\CizhenyuClean\\...）",
     "sameVolume": "転送先と転送元が同一ボリュームのため C の空きを増やせません",
     "parentChildPaths": "転送元と転送先に親子関係があってはなりません",
     "targetNotEmpty": "転送先が既に存在し空ではありません。別パスを選んでください",

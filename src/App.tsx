@@ -44,7 +44,8 @@ import { localizeError, useI18n } from './i18n'
 export type TabKey = 'cleanup' | 'spacemap' | 'migrate' | 'security'
 
 export default function App() {
-  const { t, localeTag } = useI18n()
+  const { t, locale, localeTag } = useI18n()
+  const showBrandProduct = locale === 'zh' || locale === 'ja'
   const [tab, setTab] = useState<TabKey>('cleanup')
   const [lastScanAt, setLastScanAt] = useState<Date | null>(null)
 
@@ -501,9 +502,11 @@ export default function App() {
                 <div className="text-[17px] font-extrabold tracking-tight text-slate-800">
                   {t('brand.name')}
                 </div>
-                <div className="text-[10px] font-medium text-blue-500/80 tracking-wide">
-                  {t('brand.product')}
-                </div>
+                {showBrandProduct && (
+                  <div className="text-[10px] font-medium text-blue-500/80 tracking-wide">
+                    {t('brand.product')}
+                  </div>
+                )}
               </div>
             </div>
 

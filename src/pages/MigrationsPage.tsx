@@ -168,7 +168,7 @@ export function MigrationsPage({
         </div>
       </div>
 
-      {/* 子标签切换栏：RoomClear 托管 / 外部发现 */}
+      {/* 子标签切换栏：CizhenyuClean 托管 / 外部发现 */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="inline-flex items-center gap-1.5 rounded-full bg-white/80 border border-slate-200/80 p-1 shadow-sm">
           <button
@@ -209,7 +209,7 @@ export function MigrationsPage({
         )}
       </div>
 
-      {/* Tab 1: RoomClear 托管列表 */}
+      {/* Tab 1: CizhenyuClean 托管列表 */}
       {activeTab === 'managed' &&
         (records.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-slate-300 bg-white/75 py-16 text-center space-y-2">

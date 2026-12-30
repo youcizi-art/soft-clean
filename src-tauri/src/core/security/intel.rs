@@ -60,7 +60,7 @@ pub fn query_cloud_intel(sha256: &str, evidence: Option<&str>) -> RoomResult<Clo
 
     let agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(12)))
-        .user_agent("RoomClear-Security/0.2")
+        .user_agent("CizhenyuClean-Security/0.2")
         .build()
         .new_agent();
 

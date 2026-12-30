@@ -162,7 +162,7 @@ export const ERROR_ZH: Record<string, string> = {
   '仅支持导入 .yar 或 .yara 规则文件': 'errors.yaraExtOnly',
   '盘符根目录不可迁移，移动将导致系统崩溃': 'errors.driveRootForbidden',
   '源目录不存在或不是有效文件夹': 'errors.sourceNotFolder',
-  '目标路径不能是盘符根目录，请指定子目录（例如 D:\\RoomClear\\...）':
+  '目标路径不能是盘符根目录，请指定子目录（例如 D:\\CizhenyuClean\\...）':
     'errors.targetNotDriveRoot',
   '目标目录与源目录位于同一磁盘分区，迁移无法释放 C 盘空间': 'errors.sameVolume',
   '源目录与目标目录不能存在父子包含关系': 'errors.parentChildPaths',

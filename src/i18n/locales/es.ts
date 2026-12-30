@@ -5,9 +5,9 @@ export const es: Messages = {
   content: contentEs,
 
   brand: {
-    name: 'Cizhenyu Manager',
-    product: 'Cizhenyu Clean',
-    logoAlt: 'Cizhenyu Manager',
+    name: 'CizhenyuClean',
+    product: 'CizhenyuClean',
+    logoAlt: 'CizhenyuClean',
   },
 
   common: {
@@ -87,7 +87,7 @@ export const es: Messages = {
     externalFound: 'Se encontraron {count} enlace(s) externos',
     externalNone: 'No hay enlaces entre discos creados por otras herramientas',
     externalScanFailed: 'Error al escanear enlaces: {error}',
-    adoptSuccess: '«{label}» adoptado en RoomClear',
+    adoptSuccess: '«{label}» adoptado en CizhenyuClean',
     adoptFailed: 'Error al adoptar: {error}',
     recoverRollback: 'Tarea incompleta revertida con seguridad',
     recoverFinish: 'Tarea interrumpida continuada hasta el final',
@@ -262,11 +262,6 @@ export const es: Messages = {
     migratedSaved: 'Migrado · ahorró {size}',
     migrateFree: 'Migrar para liberar',
     bigFiles: 'Archivos grandes Top ({count})',
-    purpose: 'Uso: ',
-    advice: 'Consejo: ',
-    adviceSafe: 'Seguro borrar',
-    adviceCaution: 'Confirme el uso',
-    adviceDanger: 'No borrar manualmente',
   },
 
   migrateHub: {
@@ -298,7 +293,7 @@ export const es: Messages = {
     sourceLabel: 'Origen (sacar de C:)',
     sourcePlaceholder: 'Tarjeta de abajo o examinar manualmente',
     targetLabel: 'Destino (disco con más espacio)',
-    targetPlaceholder: 'p. ej. D:\\RoomClear\\WeChat Files',
+    targetPlaceholder: 'p. ej. D:\\CizhenyuClean\\WeChat Files',
     keepBackup:
       'Mantener copia en C: hasta verificar apps; luego liberar de un clic',
     prechecking: 'Comprobación de seguridad…',
@@ -330,7 +325,7 @@ export const es: Messages = {
     scanningLinks: 'Escaneando enlaces…',
     scanLinks: 'Escanear enlaces',
     refreshStatus: 'Actualizar estado',
-    managedTab: 'Gestionado por RoomClear ({count})',
+    managedTab: 'Gestionado por CizhenyuClean ({count})',
     externalTab: 'Enlaces externos ({count})',
     includeSameDrive:
       'Mostrar también enlaces del mismo disco (por defecto solo entre discos)',
@@ -357,7 +352,7 @@ export const es: Messages = {
       'Filtra enlaces de compatibilidad de Windows, marcadores de OneDrive y ruido de desarrollo',
     findExternal: 'Buscar enlaces creados con `mklink` u otras herramientas',
     findExternalHint:
-      'Solo Junction / Symlink de directorio reales—adopte en RoomClear para protección y restauración',
+      'Solo Junction / Symlink de directorio reales—adopte en CizhenyuClean para protección y restauración',
     scanNow: 'Escanear enlaces ahora',
     noneFound: 'No se encontraron enlaces {scope}de otras herramientas',
     crossDriveScope: 'entre discos ',
@@ -511,75 +506,6 @@ export const es: Messages = {
     assetSkill: 'Archivo Skill',
     assetRule: 'Reglas / prompts',
     assetHook: 'Script / Hook',
-  },
-
-  fileKnowledge: {
-    hiberfil: {
-      category: 'Imagen de hibernación de Windows',
-      purpose: 'Guarda el estado de memoria para hibernar e inicio rápido.',
-      advice:
-        'No borre a mano; use Limpieza → Desactivar hibernación para liberar espacio.',
-    },
-    pagefile: {
-      category: 'Memoria virtual de Windows',
-      purpose: 'Intercambio del sistema cuando falta RAM física.',
-      advice:
-        'No borrar; ajuste tamaño/ubicación en Configuración avanzada → Rendimiento.',
-    },
-    dump: {
-      category: 'Archivos de volcado',
-      purpose: 'Instantáneas de depuración por BSOD o fallos de apps.',
-      advice: 'Seguro borrar; no afecta al SO ni a las apps.',
-    },
-    vhdx: {
-      category: 'Disco virtual WSL / Docker',
-      purpose: 'Contiene Linux, imágenes Docker, contenedores o VMs.',
-      advice:
-        '¡No borrar directamente! Migre en Docker o use wsl --compact.',
-    },
-    vmdk: {
-      category: 'Imagen de disco de máquina virtual',
-      purpose: 'Discos completos de VMware / VirtualBox y similares.',
-      advice:
-        'Borre con cuidado: solo si la VM está obsoleta; si no, gestione en el hipervisor.',
-    },
-    aiModel: {
-      category: 'Pesos de modelos IA',
-      purpose: 'Parámetros locales de LLM, Stable Diffusion o deep learning.',
-      advice:
-        'Seguro borrar si no se usan, o migrar a otro disco.',
-    },
-    iso: {
-      category: 'Imagen de SO / software',
-      purpose: 'Instaladores de SO o paquetes offline grandes.',
-      advice: 'Suele ser seguro borrar tras instalar.',
-    },
-    archive: {
-      category: 'Instalador / archivo comprimido',
-      purpose: 'Instaladores descargados o copias de seguridad.',
-      advice: 'Suele ser seguro borrar tras instalar o descomprimir.',
-    },
-    game: {
-      category: 'Paquete de assets de juego',
-      purpose: 'Texturas, audio/vídeo o datos principales del juego.',
-      advice:
-        'No borre por partes—desinstale el juego por completo en Steam/plataforma.',
-    },
-    media: {
-      category: 'Archivos multimedia HD',
-      purpose: 'Películas, grabaciones, edición o audio sin pérdida.',
-      advice: 'Confirme si es personal; borre o mueva a un disco de datos.',
-    },
-    database: {
-      category: 'Base de datos / copia',
-      purpose: 'Historial de chat, índices o datos persistentes de apps.',
-      advice: 'Cuidado—puede haber historial importante; confirme la app primero.',
-    },
-    generic: {
-      category: 'Archivo grande (genérico)',
-      purpose: 'Archivo grande sin regla de sistema específica.',
-      advice: 'Muestre el archivo primero para confirmar el origen antes de borrar.',
-    },
   },
 
   lang: {

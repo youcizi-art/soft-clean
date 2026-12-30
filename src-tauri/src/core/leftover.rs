@@ -2,7 +2,7 @@
 //!
 //! 极度保守策略：仅当目录满足以下全部条件时才会列为“需你确认项”：
 //! 1. 不在系统/驱动/工具/常见应用白名单中
-//! 2. 不在 RoomClear 已迁移连接台账中
+//! 2. 不在 CizhenyuClean 已迁移连接台账中
 //! 3. 名称与注册表（64/32位 HKLM + HKCU Uninstall）、Store Packages 及 Program Files 无包含关系
 //! 4. 总体积 >= 50 MB
 //! 5. 最近 90 天内没有任何文件修改
@@ -31,7 +31,7 @@ pub struct LeftoverEntry {
     pub idle_days: u64,
 }
 
-/// 系统、驱动、开发工具及已由 Roomy/RoomClear 单独处理的目录白名单
+/// 系统、驱动、开发工具及已由 Roomy/CizhenyuClean 单独处理的目录白名单
 fn never_suggest_names() -> HashSet<&'static str> {
     [
         "microsoft", "windows", "packages", "temp", "programs", "publishers", "comms",
@@ -42,7 +42,7 @@ fn never_suggest_names() -> HashSet<&'static str> {
         "pnpm-cache", "node-gyp", "python", "java", "sun", "oracle", "adobe", "google", "mozilla",
         "bravesoftware", "opera software", "vivaldi", "chromium", "steam", "discord", "spotify",
         "slack", "code", "battle.net", "epicgameslauncher", "electronic arts",
-        "ubisoft game launcher", "riot games", "gog.com", "roomy", "roomclear", "framecalm",
+        "ubisoft game launcher", "riot games", "gog.com", "roomy", "roomclear", "cizhenyuclean", "framecalm",
         "squirreltemp", "downloaded installations", "elevateddiagnostics", "teams", "msteams",
     ]
     .into_iter()

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Default capability for RoomClear",
+  "description": "Default capability for CizhenyuClean",
   "windows": ["main"],
   "permissions": [
     "core:default",
