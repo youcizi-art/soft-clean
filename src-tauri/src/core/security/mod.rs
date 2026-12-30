@@ -17,8 +17,8 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::Arc;
-use std::time::Instant;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use rayon::prelude::*;
 use uuid::Uuid;
@@ -47,8 +47,12 @@ use crate::core::security::yara_engine::{
 
 /// 单文件最大扫描体积（25 MB，兼顾速度与内存占用）
 const MAX_SCAN_FILE_BYTES: u64 = 25 * 1024 * 1024;
-/// 单次扫描最大候选文件数上限，防止误选整个盘符导致长时间卡顿
-const MAX_SCAN_FILES: usize = 8000;
+/// 流式分批扫描每批文件数（避免一次性将海量路径攒入内存，且可随时中断）
+const SCAN_BATCH_SIZE: usize = 256;
+/// 自定义目录遍历最大深度（配合 follow_links(false) 防止符号链接循环）
+const CUSTOM_MAX_DEPTH: usize = 32;
+/// 进度事件推送最小间隔（避免高频 IPC 阻塞前端渲染）
+const PROGRESS_EMIT_INTERVAL: Duration = Duration::from_millis(120);
 
 /// 获取安全扫描引擎元信息（规则数量、自定义规则目录、隔离区与白名单数量、Defender 可用性）
 pub fn get_engine_info() -> SecurityEngineInfo {
@@ -69,14 +73,14 @@ pub fn get_engine_info() -> SecurityEngineInfo {
     }
 }
 
-/// 收集高危快扫目录候选文件（Downloads / TEMP / Windows Startup）
-fn collect_quick_malware_candidates() -> Vec<PathBuf> {
+/// 获取高危快扫目录列表（Downloads / TEMP / Windows Startup）
+fn quick_malware_roots() -> Vec<(PathBuf, usize)> {
     let mut roots = Vec::new();
     if let Ok(profile) = std::env::var("USERPROFILE") {
-        roots.push((PathBuf::from(&profile).join("Downloads"), 3));
+        roots.push((PathBuf::from(&profile).join("Downloads"), 4));
     }
     if let Ok(temp) = std::env::var("TEMP") {
-        roots.push((PathBuf::from(temp), 2));
+        roots.push((PathBuf::from(temp), 3));
     }
     if let Ok(appdata) = std::env::var("APPDATA") {
         roots.push((
@@ -86,49 +90,10 @@ fn collect_quick_malware_candidates() -> Vec<PathBuf> {
                 .join("Start Menu")
                 .join("Programs")
                 .join("Startup"),
-            2,
+            3,
         ));
     }
-
-    let mut out = Vec::new();
-    let mut seen = HashSet::new();
-    for (root, max_depth) in roots {
-        if !root.exists() || is_reparse_point(&root) {
-            continue;
-        }
-        let mut it = WalkDir::new(&root)
-            .max_depth(max_depth)
-            .follow_links(false)
-            .into_iter();
-        while let Some(res) = it.next() {
-            if out.len() >= MAX_SCAN_FILES {
-                break;
-            }
-            let Ok(entry) = res else {
-                continue;
-            };
-            let p = entry.path();
-            if entry.file_type().is_dir() {
-                if entry.depth() > 0
-                    && (is_reparse_point(p) || should_skip_dir(&entry.file_name().to_string_lossy()))
-                {
-                    it.skip_current_dir();
-                }
-                continue;
-            }
-            if is_reparse_point(p) {
-                continue;
-            }
-            if !is_quick_scan_target(p) {
-                continue;
-            }
-            let norm = trim_trailing_sep(&p.to_string_lossy()).to_lowercase();
-            if seen.insert(norm) {
-                out.push(p.to_path_buf());
-            }
-        }
-    }
-    out
+    roots
 }
 
 fn is_quick_scan_target(path: &Path) -> bool {
@@ -146,46 +111,292 @@ fn is_quick_scan_target(path: &Path) -> bool {
     )
 }
 
-/// 收集自定义目录或单文件候选列表
-fn collect_custom_candidates(raw_target: &str) -> RoomResult<Vec<PathBuf>> {
-    let target = Path::new(raw_target);
-    if !target.exists() {
-        return Err(RoomError::NotFound(raw_target.to_string()));
-    }
-    if target.is_file() {
-        return Ok(vec![target.to_path_buf()]);
-    }
-
-    let mut out = Vec::new();
-    let mut it = WalkDir::new(target)
-        .max_depth(10)
-        .follow_links(false)
-        .into_iter();
-    while let Some(res) = it.next() {
-        if out.len() >= MAX_SCAN_FILES {
-            break;
-        }
-        let Ok(entry) = res else {
-            continue;
-        };
-        let p = entry.path();
-        if entry.file_type().is_dir() {
-            if entry.depth() > 0
-                && (is_reparse_point(p) || should_skip_dir(&entry.file_name().to_string_lossy()))
-            {
-                it.skip_current_dir();
-            }
-            continue;
-        }
-        if is_reparse_point(p) {
-            continue;
-        }
-        out.push(p.to_path_buf());
-    }
-    Ok(out)
+/// 判断是否为无执行能力的纯静态媒体/字体/磁盘镜像等噪音文件（仅在自定义目录遍历时跳过，单文件指定查杀不跳过）
+fn is_skippable_static_media(path: &Path) -> bool {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_lowercase())
+        .unwrap_or_default();
+    matches!(
+        ext.as_str(),
+        "png"
+            | "jpg"
+            | "jpeg"
+            | "gif"
+            | "webp"
+            | "bmp"
+            | "ico"
+            | "tif"
+            | "tiff"
+            | "avif"
+            | "heic"
+            | "psd"
+            | "mp4"
+            | "mkv"
+            | "avi"
+            | "mov"
+            | "wmv"
+            | "flv"
+            | "webm"
+            | "m4v"
+            | "mp3"
+            | "wav"
+            | "flac"
+            | "aac"
+            | "ogg"
+            | "m4a"
+            | "wma"
+            | "ttf"
+            | "otf"
+            | "woff"
+            | "woff2"
+            | "eot"
+            | "pdb"
+            | "map"
+            | "iso"
+            | "img"
+            | "vmdk"
+            | "vhdx"
+            | "vhd"
+    )
 }
 
-/// 执行安全扫描（支持 AI 生态体检 / 高危目录快扫 / 自定义路径深度扫描）
+/// 单次安全扫描共享上下文（无锁原子计数 + 节流进度推送）
+struct ScanContext {
+    rules: Arc<yara_x::Rules>,
+    whitelist_set: HashSet<(String, String)>,
+    whitelist_paths: HashSet<String>,
+    cancel: Arc<AtomicBool>,
+    discovered_counter: AtomicU64,
+    scanned_counter: AtomicU64,
+    skipped_counter: AtomicU64,
+    whitelisted_counter: AtomicU64,
+    threats_counter: AtomicU64,
+    advisories_counter: AtomicU64,
+    last_emit: Mutex<Instant>,
+}
+
+impl ScanContext {
+    fn maybe_emit_progress<F>(&self, on_progress: &F, current_path: &Path, stage: &str, force: bool)
+    where
+        F: Fn(SecurityScanProgress) + Sync,
+    {
+        if !force {
+            let Ok(mut last) = self.last_emit.try_lock() else {
+                return;
+            };
+            if last.elapsed() < PROGRESS_EMIT_INTERVAL {
+                return;
+            }
+            *last = Instant::now();
+        } else if let Ok(mut last) = self.last_emit.lock() {
+            *last = Instant::now();
+        }
+
+        on_progress(SecurityScanProgress {
+            scanned_files: self.scanned_counter.load(Ordering::Relaxed),
+            total_candidates: self.discovered_counter.load(Ordering::Relaxed),
+            threats_found: self.threats_counter.load(Ordering::Relaxed),
+            advisories_found: self.advisories_counter.load(Ordering::Relaxed),
+            current_path: current_path.to_string_lossy().into_owned(),
+            stage: stage.to_string(),
+        });
+    }
+}
+
+/// 对单个文件执行 L0(签名) + L1(AI 静态审计) + L2(YARA-X) 检测，按需延迟计算 SHA-256
+fn scan_single_file<F>(path: &Path, ctx: &ScanContext, on_progress: &F) -> Vec<ThreatFinding>
+where
+    F: Fn(SecurityScanProgress) + Sync,
+{
+    if ctx.cancel.load(Ordering::Relaxed) {
+        return Vec::new();
+    }
+
+    let Ok(meta) = fs::metadata(path) else {
+        ctx.skipped_counter.fetch_add(1, Ordering::Relaxed);
+        return Vec::new();
+    };
+    let size = meta.len();
+    if size == 0 || size > MAX_SCAN_FILE_BYTES {
+        ctx.skipped_counter.fetch_add(1, Ordering::Relaxed);
+        return Vec::new();
+    }
+
+    let Ok(bytes) = fs::read(path) else {
+        ctx.skipped_counter.fetch_add(1, Ordering::Relaxed);
+        return Vec::new();
+    };
+
+    if ctx.cancel.load(Ordering::Relaxed) {
+        return Vec::new();
+    }
+
+    // NOTE: 按需计算 SHA-256：仅当路径在白名单中或检出威胁/提示时才计算，避免对海量安全文件做无谓哈希
+    let norm_path = trim_trailing_sep(&path.to_string_lossy()).to_lowercase();
+    let mut cached_hash: Option<String> = None;
+    if ctx.whitelist_paths.contains(&norm_path) {
+        let hash = sha256_hex(&bytes);
+        if ctx.whitelist_set.contains(&(norm_path, hash.clone())) {
+            ctx.whitelisted_counter.fetch_add(1, Ordering::Relaxed);
+            ctx.scanned_counter.fetch_add(1, Ordering::Relaxed);
+            ctx.maybe_emit_progress(
+                on_progress,
+                path,
+                "正在执行 AI 静态审计与 YARA-X 特征扫描…",
+                false,
+            );
+            return Vec::new();
+        }
+        cached_hash = Some(hash);
+    }
+
+    let role = classify_file_role(path);
+    let baseline = match_agent_baseline(path);
+    let trust_tier = trust_tier_for_zone(baseline.zone);
+    let mut local_findings = Vec::new();
+
+    // L0: 官方 Agent 本体可执行文件 Authenticode 数字签名防篡改校验
+    if baseline.zone == AgentZone::SignedAppCore {
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|s| s.to_lowercase())
+            .unwrap_or_default();
+        if matches!(ext.as_str(), "exe" | "dll") {
+            if let SignatureStatus::TamperedOrDistrusted(code) =
+                verify_authenticode_signature(path)
+            {
+                let agent_name = baseline.profile.map(|p| p.name).unwrap_or("官方 Agent");
+                local_findings.push(ThreatFinding {
+                    id: Uuid::new_v4().to_string(),
+                    file_path: path.to_string_lossy().into_owned(),
+                    file_name: path
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or("unknown")
+                        .to_string(),
+                    file_size: size,
+                    sha256: String::new(),
+                    severity: ThreatSeverity::Critical,
+                    disposition: FindingDisposition::Threat,
+                    confidence: 98,
+                    trust_tier,
+                    category: ThreatCategory::MalwareSignature,
+                    rule_id: "SIG-TAMPER-001".to_string(),
+                    rule_name: "官方 Agent 可执行文件数字签名异常（疑似被篡改）".to_string(),
+                    engine: "authenticode".to_string(),
+                    summary: format!(
+                        "{agent_name} 本体组件的数字签名完整性校验失败或证书已被吊销（status=0x{:08X}）",
+                        code as u32
+                    ),
+                    evidence: format!("WinVerifyTrust 返回 0x{:08X}", code as u32),
+                    line_number: None,
+                    recommendation:
+                        "高度疑似官方程序被病毒感染或打补丁，建议立即隔离并重新从官网安装"
+                            .to_string(),
+                });
+            }
+        }
+    }
+
+    // L1: AI 文本 / Skill / MCP / 脚本静态审计（支持 UTF-8 / UTF-16LE / UTF-16BE）
+    let decoded_text = if is_text_auditable(path) {
+        decode_text_bytes(&bytes)
+    } else {
+        None
+    };
+    if let Some(ref text) = decoded_text {
+        local_findings.extend(analyze_text_content(path, size, "", text, trust_tier));
+    }
+
+    // L2: YARA-X 病毒木马与恶意载荷扫描
+    let mut yara_hits =
+        scan_bytes_with_yara(&ctx.rules, path, size, "", &bytes, role, trust_tier);
+    // NOTE: 若原文件为 UTF-16 编码，对解码后的 UTF-8 字节再扫一遍 YARA，防止 UTF-16 绕过 ASCII 特征
+    if yara_hits.is_empty() {
+        if let Some(ref text) = decoded_text {
+            if text.as_bytes() != bytes.as_slice() {
+                yara_hits = scan_bytes_with_yara(
+                    &ctx.rules,
+                    path,
+                    size,
+                    "",
+                    text.as_bytes(),
+                    role,
+                    trust_tier,
+                );
+            }
+        }
+    }
+    local_findings.extend(yara_hits);
+
+    // 仅当存在命中项时回填真实 SHA-256
+    if !local_findings.is_empty() {
+        let hash = cached_hash.unwrap_or_else(|| sha256_hex(&bytes));
+        for f in &mut local_findings {
+            f.sha256 = hash.clone();
+        }
+    }
+
+    ctx.scanned_counter.fetch_add(1, Ordering::Relaxed);
+    let local_threats = local_findings
+        .iter()
+        .filter(|f| f.disposition == FindingDisposition::Threat)
+        .count() as u64;
+    let local_advisories = local_findings.len() as u64 - local_threats;
+
+    if local_threats > 0 {
+        ctx.threats_counter
+            .fetch_add(local_threats, Ordering::Relaxed);
+    }
+    if local_advisories > 0 {
+        ctx.advisories_counter
+            .fetch_add(local_advisories, Ordering::Relaxed);
+    }
+
+    ctx.maybe_emit_progress(
+        on_progress,
+        path,
+        "正在执行 AI 静态审计与 YARA-X 特征扫描…",
+        local_threats > 0,
+    );
+
+    local_findings
+}
+
+/// 在受限并发线程池中执行一批候选文件的并行扫描，并归类结果
+fn flush_batch<F>(
+    pool: &rayon::ThreadPool,
+    batch: &mut Vec<PathBuf>,
+    ctx: &ScanContext,
+    on_progress: &F,
+    findings: &mut Vec<ThreatFinding>,
+    advisories: &mut Vec<ThreatFinding>,
+) where
+    F: Fn(SecurityScanProgress) + Sync,
+{
+    if batch.is_empty() || ctx.cancel.load(Ordering::Relaxed) {
+        batch.clear();
+        return;
+    }
+    let nested: Vec<Vec<ThreatFinding>> = pool.install(|| {
+        batch
+            .par_iter()
+            .map(|p| scan_single_file(p, ctx, on_progress))
+            .collect()
+    });
+    for item in nested.into_iter().flatten() {
+        match item.disposition {
+            FindingDisposition::Threat => findings.push(item),
+            FindingDisposition::Advisory => advisories.push(item),
+        }
+    }
+    batch.clear();
+}
+
+/// 执行安全扫描（支持 AI 生态体检 / 高危目录快扫 / 自定义路径流式深度扫描，无 8000 文件上限且支持随时中断）
 pub fn run_security_scan<F>(
     mode: ScanMode,
     custom_path: Option<&str>,
@@ -198,7 +409,33 @@ where
     let started = Instant::now();
     let bundle = get_or_compile_bundle().map_err(RoomError::VerificationFailed)?;
     let yara_rule_count = bundle.builtin_count + bundle.custom_count;
-    let whitelist_set = Arc::new(trusted_hash_set());
+    let whitelist_set = trusted_hash_set();
+    let whitelist_paths: HashSet<String> =
+        whitelist_set.iter().map(|(p, _)| p.clone()).collect();
+
+    // NOTE: 限制单次扫描最多 4 个并行工作线程，避免吃满全部 CPU 导致界面卡顿或 25MB 大文件并发读盘内存飙升
+    let worker_threads = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4)
+        .clamp(2, 4);
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(worker_threads)
+        .build()
+        .map_err(|e| RoomError::VerificationFailed(format!("创建扫描线程池失败: {e}")))?;
+
+    let ctx = ScanContext {
+        rules: bundle.rules.clone(),
+        whitelist_set,
+        whitelist_paths,
+        cancel: cancel.clone(),
+        discovered_counter: AtomicU64::new(0),
+        scanned_counter: AtomicU64::new(0),
+        skipped_counter: AtomicU64::new(0),
+        whitelisted_counter: AtomicU64::new(0),
+        threats_counter: AtomicU64::new(0),
+        advisories_counter: AtomicU64::new(0),
+        last_emit: Mutex::new(Instant::now() - PROGRESS_EMIT_INTERVAL),
+    };
 
     on_progress(SecurityScanProgress {
         scanned_files: 0,
@@ -209,187 +446,159 @@ where
         stage: "正在发现待扫描目标…".into(),
     });
 
-    let (target_label, discovered_ai_assets, candidates) = match mode {
+    let mut findings = Vec::new();
+    let mut advisories = Vec::new();
+    let mut batch: Vec<PathBuf> = Vec::with_capacity(SCAN_BATCH_SIZE);
+
+    let (target_label, discovered_ai_assets) = match mode {
         ScanMode::AiAudit => {
             let assets = discover_local_ai_assets();
-            let paths: Vec<PathBuf> = assets.iter().map(|a| PathBuf::from(&a.path)).collect();
-            ("本机 AI Agent / Skill / MCP 生态".to_string(), assets, paths)
+            ctx.discovered_counter
+                .store(assets.len() as u64, Ordering::Relaxed);
+            for asset in &assets {
+                if cancel.load(Ordering::Relaxed) {
+                    break;
+                }
+                batch.push(PathBuf::from(&asset.path));
+                if batch.len() >= SCAN_BATCH_SIZE {
+                    flush_batch(&pool, &mut batch, &ctx, &on_progress, &mut findings, &mut advisories);
+                }
+            }
+            flush_batch(&pool, &mut batch, &ctx, &on_progress, &mut findings, &mut advisories);
+            ("本机 AI Agent / Skill / MCP 生态".to_string(), assets)
         }
-        ScanMode::QuickMalware => (
-            "下载目录 · Temp · 启动项".to_string(),
-            Vec::new(),
-            collect_quick_malware_candidates(),
-        ),
+        ScanMode::QuickMalware => {
+            let mut seen = HashSet::new();
+            for (root, max_depth) in quick_malware_roots() {
+                if cancel.load(Ordering::Relaxed) {
+                    break;
+                }
+                if !root.exists() || is_reparse_point(&root) {
+                    continue;
+                }
+                let mut it = WalkDir::new(&root)
+                    .max_depth(max_depth)
+                    .follow_links(false)
+                    .into_iter();
+                while let Some(res) = it.next() {
+                    if cancel.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    let Ok(entry) = res else {
+                        continue;
+                    };
+                    let p = entry.path();
+                    if entry.file_type().is_dir() {
+                        if entry.depth() > 0
+                            && (is_reparse_point(p)
+                                || should_skip_dir(&entry.file_name().to_string_lossy()))
+                        {
+                            it.skip_current_dir();
+                        }
+                        continue;
+                    }
+                    if is_reparse_point(p) || !is_quick_scan_target(p) {
+                        continue;
+                    }
+                    if let Ok(meta) = entry.metadata() {
+                        let len = meta.len();
+                        if len == 0 || len > MAX_SCAN_FILE_BYTES {
+                            ctx.skipped_counter.fetch_add(1, Ordering::Relaxed);
+                            continue;
+                        }
+                    }
+                    let norm = trim_trailing_sep(&p.to_string_lossy()).to_lowercase();
+                    if seen.insert(norm) {
+                        ctx.discovered_counter.fetch_add(1, Ordering::Relaxed);
+                        batch.push(p.to_path_buf());
+                        if batch.len() >= SCAN_BATCH_SIZE {
+                            flush_batch(
+                                &pool,
+                                &mut batch,
+                                &ctx,
+                                &on_progress,
+                                &mut findings,
+                                &mut advisories,
+                            );
+                        }
+                    }
+                }
+            }
+            flush_batch(&pool, &mut batch, &ctx, &on_progress, &mut findings, &mut advisories);
+            ("下载目录 · Temp · 启动项".to_string(), Vec::new())
+        }
         ScanMode::CustomPath => {
             let raw = custom_path
                 .filter(|s| !s.trim().is_empty())
                 .ok_or_else(|| RoomError::InvalidTarget("请先选择要扫描的文件或目录".into()))?;
-            let paths = collect_custom_candidates(raw)?;
-            (raw.to_string(), Vec::new(), paths)
-        }
-    };
-
-    let total_candidates = candidates.len() as u64;
-    let scanned_counter = AtomicU64::new(0);
-    let skipped_counter = AtomicU64::new(0);
-    let whitelisted_counter = AtomicU64::new(0);
-    let threats_counter = AtomicU64::new(0);
-    let advisories_counter = AtomicU64::new(0);
-    let rules = bundle.rules.clone();
-
-    let findings_nested: Vec<Vec<ThreatFinding>> = candidates
-        .par_iter()
-        .map(|path| {
-            if cancel.load(Ordering::Relaxed) {
-                return Vec::new();
+            let target = Path::new(raw);
+            if !target.exists() {
+                return Err(RoomError::NotFound(raw.to_string()));
             }
-
-            let Ok(meta) = fs::metadata(path) else {
-                skipped_counter.fetch_add(1, Ordering::Relaxed);
-                return Vec::new();
-            };
-            let size = meta.len();
-            if size == 0 || size > MAX_SCAN_FILE_BYTES {
-                skipped_counter.fetch_add(1, Ordering::Relaxed);
-                return Vec::new();
-            }
-
-            let Ok(bytes) = fs::read(path) else {
-                skipped_counter.fetch_add(1, Ordering::Relaxed);
-                return Vec::new();
-            };
-
-            let hash = sha256_hex(&bytes);
-            let norm_path = trim_trailing_sep(&path.to_string_lossy()).to_lowercase();
-            if whitelist_set.contains(&(norm_path, hash.clone())) {
-                whitelisted_counter.fetch_add(1, Ordering::Relaxed);
-                scanned_counter.fetch_add(1, Ordering::Relaxed);
-                return Vec::new();
-            }
-
-            let role = classify_file_role(path);
-            let baseline = match_agent_baseline(path);
-            let trust_tier = trust_tier_for_zone(baseline.zone);
-            let mut local_findings = Vec::new();
-
-            // L0: 官方 Agent 本体可执行文件 Authenticode 数字签名防篡改校验
-            if baseline.zone == AgentZone::SignedAppCore {
-                let ext = path
-                    .extension()
-                    .and_then(|e| e.to_str())
-                    .map(|s| s.to_lowercase())
-                    .unwrap_or_default();
-                if matches!(ext.as_str(), "exe" | "dll") {
-                    if let SignatureStatus::TamperedOrDistrusted(code) =
-                        verify_authenticode_signature(path)
-                    {
-                        let agent_name = baseline.profile.map(|p| p.name).unwrap_or("官方 Agent");
-                        local_findings.push(ThreatFinding {
-                            id: Uuid::new_v4().to_string(),
-                            file_path: path.to_string_lossy().into_owned(),
-                            file_name: path
-                                .file_name()
-                                .and_then(|n| n.to_str())
-                                .unwrap_or("unknown")
-                                .to_string(),
-                            file_size: size,
-                            sha256: hash.clone(),
-                            severity: ThreatSeverity::Critical,
-                            disposition: FindingDisposition::Threat,
-                            confidence: 98,
-                            trust_tier,
-                            category: ThreatCategory::MalwareSignature,
-                            rule_id: "SIG-TAMPER-001".to_string(),
-                            rule_name: "官方 Agent 可执行文件数字签名异常（疑似被篡改）".to_string(),
-                            engine: "authenticode".to_string(),
-                            summary: format!(
-                                "{agent_name} 本体组件的数字签名完整性校验失败或证书已被吊销（status=0x{:08X}）",
-                                code as u32
-                            ),
-                            evidence: format!("WinVerifyTrust 返回 0x{:08X}", code as u32),
-                            line_number: None,
-                            recommendation: "高度疑似官方程序被病毒感染或打补丁，建议立即隔离并重新从官网安装".to_string(),
-                        });
-                    }
-                }
-            }
-
-            // L1: AI 文本 / Skill / MCP / 脚本静态审计（支持 UTF-8 / UTF-16LE / UTF-16BE）
-            let decoded_text = if is_text_auditable(path) {
-                decode_text_bytes(&bytes)
+            if target.is_file() {
+                ctx.discovered_counter.store(1, Ordering::Relaxed);
+                batch.push(target.to_path_buf());
+                flush_batch(&pool, &mut batch, &ctx, &on_progress, &mut findings, &mut advisories);
             } else {
-                None
-            };
-            if let Some(ref text) = decoded_text {
-                local_findings.extend(analyze_text_content(path, size, &hash, text, trust_tier));
-            }
-
-            // L2: YARA-X 病毒木马与恶意载荷扫描
-            let mut yara_hits =
-                scan_bytes_with_yara(&rules, path, size, &hash, &bytes, role, trust_tier);
-            // NOTE: 若原文件为 UTF-16 编码，对解码后的 UTF-8 字节再扫一遍 YARA，防止 UTF-16 绕过 ASCII 特征
-            if yara_hits.is_empty() {
-                if let Some(ref text) = decoded_text {
-                    if text.as_bytes() != bytes.as_slice() {
-                        yara_hits = scan_bytes_with_yara(
-                            &rules,
-                            path,
-                            size,
-                            &hash,
-                            text.as_bytes(),
-                            role,
-                            trust_tier,
+                let mut it = WalkDir::new(target)
+                    .max_depth(CUSTOM_MAX_DEPTH)
+                    .follow_links(false)
+                    .into_iter();
+                while let Some(res) = it.next() {
+                    if cancel.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    let Ok(entry) = res else {
+                        continue;
+                    };
+                    let p = entry.path();
+                    if entry.file_type().is_dir() {
+                        if entry.depth() > 0
+                            && (is_reparse_point(p)
+                                || should_skip_dir(&entry.file_name().to_string_lossy()))
+                        {
+                            it.skip_current_dir();
+                        }
+                        continue;
+                    }
+                    if is_reparse_point(p) {
+                        continue;
+                    }
+                    if is_skippable_static_media(p) {
+                        ctx.skipped_counter.fetch_add(1, Ordering::Relaxed);
+                        ctx.maybe_emit_progress(
+                            &on_progress,
+                            p,
+                            "正在执行 AI 静态审计与 YARA-X 特征扫描…",
+                            false,
+                        );
+                        continue;
+                    }
+                    if let Ok(meta) = entry.metadata() {
+                        let len = meta.len();
+                        if len == 0 || len > MAX_SCAN_FILE_BYTES {
+                            ctx.skipped_counter.fetch_add(1, Ordering::Relaxed);
+                            continue;
+                        }
+                    }
+                    ctx.discovered_counter.fetch_add(1, Ordering::Relaxed);
+                    batch.push(p.to_path_buf());
+                    if batch.len() >= SCAN_BATCH_SIZE {
+                        flush_batch(
+                            &pool,
+                            &mut batch,
+                            &ctx,
+                            &on_progress,
+                            &mut findings,
+                            &mut advisories,
                         );
                     }
                 }
+                flush_batch(&pool, &mut batch, &ctx, &on_progress, &mut findings, &mut advisories);
             }
-            local_findings.extend(yara_hits);
-
-            let done = scanned_counter.fetch_add(1, Ordering::Relaxed) + 1;
-            let local_threats = local_findings
-                .iter()
-                .filter(|f| f.disposition == FindingDisposition::Threat)
-                .count() as u64;
-            let local_advisories = local_findings.len() as u64 - local_threats;
-
-            let found_threats = if local_threats > 0 {
-                threats_counter.fetch_add(local_threats, Ordering::Relaxed) + local_threats
-            } else {
-                threats_counter.load(Ordering::Relaxed)
-            };
-            let found_advisories = if local_advisories > 0 {
-                advisories_counter.fetch_add(local_advisories, Ordering::Relaxed) + local_advisories
-            } else {
-                advisories_counter.load(Ordering::Relaxed)
-            };
-
-            if done == 1
-                || done % 15 == 0
-                || done == total_candidates
-                || local_threats > 0
-            {
-                on_progress(SecurityScanProgress {
-                    scanned_files: done,
-                    total_candidates,
-                    threats_found: found_threats,
-                    advisories_found: found_advisories,
-                    current_path: path.to_string_lossy().into_owned(),
-                    stage: "正在执行 AI 静态审计与 YARA-X 特征扫描…".into(),
-                });
-            }
-
-            local_findings
-        })
-        .collect();
-
-    let mut findings = Vec::new();
-    let mut advisories = Vec::new();
-    for item in findings_nested.into_iter().flatten() {
-        match item.disposition {
-            FindingDisposition::Threat => findings.push(item),
-            FindingDisposition::Advisory => advisories.push(item),
+            (raw.to_string(), Vec::new())
         }
-    }
+    };
 
     let sort_fn = |a: &ThreatFinding, b: &ThreatFinding| {
         a.severity
@@ -403,9 +612,9 @@ where
     Ok(SecurityScanReport {
         mode,
         target_label,
-        scanned_files: scanned_counter.load(Ordering::Relaxed),
-        skipped_files: skipped_counter.load(Ordering::Relaxed),
-        whitelisted_skipped: whitelisted_counter.load(Ordering::Relaxed),
+        scanned_files: ctx.scanned_counter.load(Ordering::Relaxed),
+        skipped_files: ctx.skipped_counter.load(Ordering::Relaxed),
+        whitelisted_skipped: ctx.whitelisted_counter.load(Ordering::Relaxed),
         duration_ms: started.elapsed().as_millis() as u64,
         yara_rule_count,
         discovered_ai_assets,
@@ -674,5 +883,52 @@ mod tests {
             intel::extract_external_ioc("http://localhost:8080/api"),
             None
         );
+    }
+
+    #[test]
+    fn streaming_batches_skip_media_and_support_cancellation() {
+        let tmp = TempDir::new().unwrap();
+        // 生成跨 2 个批次的 300 个文本文件 + 5 个纯图片文件 + 1 个命中 EICAR 的文件
+        for i in 0..300 {
+            fs::write(tmp.path().join(format!("doc_{i:03}.txt")), "hello safe world\n").unwrap();
+        }
+        for i in 0..5 {
+            fs::write(tmp.path().join(format!("img_{i}.png")), b"\x89PNG\r\n\x1a\n1234").unwrap();
+        }
+        let eicar = format!(
+            "{}{}",
+            "X5O!P%@AP[4\\PZX54(P^)7CC)7}$",
+            "EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
+        );
+        fs::write(tmp.path().join("z_eicar.txt"), eicar).unwrap();
+
+        let report = run_security_scan(
+            ScanMode::CustomPath,
+            Some(&tmp.path().to_string_lossy()),
+            Arc::new(AtomicBool::new(false)),
+            |_| {},
+        )
+        .expect("跨批次流式扫描应成功");
+
+        assert!(!report.cancelled);
+        assert_eq!(report.scanned_files, 301);
+        assert_eq!(report.skipped_files, 5);
+        let hit = report
+            .findings
+            .iter()
+            .find(|f| f.rule_id == "YARA-TEST-001")
+            .expect("应检出 EICAR 测试文件");
+        assert_eq!(hit.sha256.len(), 64, "命中项必须延迟回填完整的 64 位 SHA-256");
+
+        // 随时中断测试：预置 cancel=true 应立即返回 cancelled=true 且不扫描文件
+        let cancelled_report = run_security_scan(
+            ScanMode::CustomPath,
+            Some(&tmp.path().to_string_lossy()),
+            Arc::new(AtomicBool::new(true)),
+            |_| {},
+        )
+        .expect("取消扫描应正常返回报告");
+        assert!(cancelled_report.cancelled);
+        assert_eq!(cancelled_report.scanned_files, 0);
     }
 }

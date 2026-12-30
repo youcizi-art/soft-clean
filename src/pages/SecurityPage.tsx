@@ -59,6 +59,7 @@ interface SecurityPageProps {
   queryingIntelId: string | null
   updatingRules: boolean
   scanning: boolean
+  cancelling: boolean
   scanProgress: SecurityScanProgress | null
   report: SecurityScanReport | null
   busyId: string | null
@@ -94,6 +95,7 @@ export function SecurityPage({
   queryingIntelId,
   updatingRules,
   scanning,
+  cancelling,
   scanProgress,
   report,
   busyId,
@@ -538,9 +540,14 @@ export function SecurityPage({
               : t('security.initEngine')
           }
           progressPct={scanPct}
+          indeterminate
+          currentPath={scanProgress?.currentPath}
           title={t('security.scanningTitle')}
           valueHint={t('security.scannedHint')}
           formatValue={(n) => `${Math.round(n)}`}
+          onCancel={onCancelScan}
+          cancelLabel={t('security.stop')}
+          cancelling={cancelling}
         />
 
         <div className="flex items-center justify-between gap-3">

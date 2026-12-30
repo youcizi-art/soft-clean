@@ -692,6 +692,7 @@ export default function App() {
                     defenderResults={security.defenderResults}
                     verifyingPath={security.verifyingPath}
                     scanning={security.scanning}
+                    cancelling={security.cancelling}
                     scanProgress={security.scanProgress}
                     report={security.report}
                     busyId={security.busyId}

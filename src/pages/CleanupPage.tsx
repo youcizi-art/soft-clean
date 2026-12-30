@@ -9,6 +9,7 @@ import {
   ExternalLink,
   HardDrive,
   Info,
+  Loader2,
   PowerOff,
   RefreshCw,
   Search,
@@ -28,6 +29,7 @@ import { formatBytes } from '../utils/format'
 import { CountUp, ShimmerButton } from '../components/MotionPrimitives'
 import { HeroIllustration } from '../components/HeroIllustration'
 import { ScanOverlay } from '../components/RadarScanner'
+import { CleanupOverlay } from '../components/CleanupOverlay'
 import { Drive3DIcon } from '../components/ModuleIcons'
 import {
   localizeCleanupCategory,
@@ -89,6 +91,10 @@ export function CleanupPage({
 
   const [checkedIds, setCheckedIds] = useState<Set<string>>(() => new Set())
   const [recycleReview, setRecycleReview] = useState(true)
+  const [cleaningSnapshot, setCleaningSnapshot] = useState<{ bytes: number; count: number }>({
+    bytes: 0,
+    count: 0,
+  })
   const [expanded, setExpanded] = useState<Set<string>>(
     () =>
       new Set([
@@ -192,6 +198,8 @@ export function CleanupPage({
       }
     }
     if (jobs.length > 0) {
+      const totalItems = jobs.reduce((sum, j) => sum + j.items.length, 0)
+      setCleaningSnapshot({ bytes: selectedBytes, count: totalItems })
       onClean(jobs, recycleReview, selectedDriveRoot)
     }
   }
@@ -413,6 +421,13 @@ export function CleanupPage({
           progressPct={scanPct}
         />
 
+        <CleanupOverlay
+          open={cleaning}
+          targetBytes={cleaningSnapshot.bytes || selectedBytes}
+          itemCount={cleaningSnapshot.count}
+          scopeLabel={selectedDriveLetter ? `${selectedDriveLetter} 盘垃圾` : '系统垃圾'}
+        />
+
         <div className="flex items-center justify-between gap-3">
           <button
             type="button"
@@ -584,7 +599,11 @@ export function CleanupPage({
                   onClick={handleCleanClick}
                   className="rounded-full px-6 py-2.5 text-sm font-bold from-[#2574fc] via-[#1d63eb] to-[#1a5df5] shadow-[0_10px_24px_-6px_rgba(37,116,252,0.5)]"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  {cleaning ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="w-4 h-4" />
+                  )}
                   {cleaning
                     ? t('cleanup.releasing')
                     : t('cleanup.oneClickFree', { size: formatBytes(selectedBytes) })}

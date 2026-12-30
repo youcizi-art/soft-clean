@@ -33,6 +33,7 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
   const [queryingIntelId, setQueryingIntelId] = useState<string | null>(null)
   const [updatingRules, setUpdatingRules] = useState(false)
   const [scanning, setScanning] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
   const [scanProgress, setScanProgress] = useState<SecurityScanProgress | null>(null)
   const [report, setReport] = useState<SecurityScanReport | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -65,6 +66,7 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
   const startScan = useCallback(
     async (mode: ScanMode, customPath?: string) => {
       setScanning(true)
+      setCancelling(false)
       setScanProgress(null)
       try {
         const res = await invoke<SecurityScanReport>('start_security_scan', {
@@ -92,6 +94,7 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
         onNotify(t('toast.security.scanFailed', { error: localizeError(String(err), t) }))
       } finally {
         setScanning(false)
+        setCancelling(false)
         setScanProgress(null)
       }
     },
@@ -99,6 +102,7 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
   )
 
   const cancelScan = useCallback(() => {
+    setCancelling(true)
     void invoke('cancel_security_scan')
   }, [])
 
@@ -323,6 +327,7 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
     queryingIntelId,
     updatingRules,
     scanning,
+    cancelling,
     scanProgress,
     report,
     busyId,
