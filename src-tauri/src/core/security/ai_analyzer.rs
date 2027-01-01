@@ -17,8 +17,9 @@ use uuid::Uuid;
 use crate::core::security::agent_baselines::{
     is_domain_within_baseline, match_agent_baseline, trust_tier_for_zone, AgentZone, BaselineMatch,
 };
+use crate::core::security::ai_discovery::classify_ai_file;
 use crate::core::security::models::{
-    FindingDisposition, ThreatCategory, ThreatFinding, ThreatSeverity, TrustTier,
+    FindingDisposition, ScanMode, ThreatCategory, ThreatFinding, ThreatSeverity, TrustTier,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -348,13 +349,37 @@ pub fn ai_rule_count() -> usize {
     compiled_rules().len() + 9
 }
 
-/// 对单个文本/配置文件执行 V3 AI 安全静态审计
-pub fn analyze_text_content(
+/// 判断路径是否位于常见只读 SDK / 第三方包管理 / 系统软件安装目录
+/// NOTE: 这些目录中的静态启发式命中极易误报，若诱导用户隔离会直接破坏开发环境，因此最高降级为 Suspicious
+pub fn is_readonly_sdk_or_package_path(path: &Path) -> bool {
+    let lower = path.to_string_lossy().replace('/', "\\").to_lowercase();
+    const SDK_MARKERS: &[&str] = &[
+        "\\site-packages\\",
+        "\\dist-packages\\",
+        "\\third_party\\",
+        "\\google-cloud-sdk\\",
+        "\\program files\\",
+        "\\program files (x86)\\",
+        "\\.cargo\\registry\\",
+        "\\go\\pkg\\mod\\",
+        "\\anaconda3\\",
+        "\\miniconda3\\",
+        "\\miniconda\\",
+        "\\lib\\python",
+        "\\windowsapps\\",
+    ];
+    SDK_MARKERS.iter().any(|m| lower.contains(m))
+}
+
+/// 带扫描模式上下文的文本静态审计：
+/// - AI 提示词注入 / Unicode 隐写 / Markdown 图片外泄规则仅对 AI 资产或非 SDK 的 Markdown/提示词文件生效；
+/// - 只读 SDK / 第三方库目录中的静态启发式命中降级为 Suspicious（不默认诱导隔离）。
+pub fn analyze_text_content_scoped(
     path: &Path,
     file_size: u64,
     sha256: &str,
     content: &str,
-    _trust_tier: TrustTier,
+    scan_mode: ScanMode,
 ) -> Vec<ThreatFinding> {
     let mut findings = Vec::new();
     let file_path = path.to_string_lossy().into_owned();
@@ -368,17 +393,26 @@ pub fn analyze_text_content(
     let trust_tier = trust_tier_for_zone(baseline.zone);
     let is_sec_doc = role == FileRole::MarkdownDoc && is_security_documentation_context(content);
     let is_bundle = is_minified_bundle(path, content);
+    let is_sdk_path = is_readonly_sdk_or_package_path(path);
+    let is_ai_asset =
+        scan_mode == ScanMode::AiAudit || is_ai_prompt_or_mcp_file(&file_path, &file_name) || classify_ai_file(path).is_some();
+    // NOTE: 严格收口自然语言提示词注入与 Unicode 隐写规则的作用域：
+    // 仅在 AI 资产文件、或非 SDK 目录的 Markdown/Prompt 文档中运行，杜绝把普通 SDK/源码当提示词误报。
+    let run_ai_prompt_rules = is_ai_asset || (!is_sdk_path && role == FileRole::MarkdownDoc);
 
-    // 1. Unicode 隐写与双向欺骗字符检测（Hard IOC，官方目录绝不豁免）
-    check_unicode_steganography(
-        &file_path,
-        &file_name,
-        file_size,
-        sha256,
-        content,
-        trust_tier,
-        &mut findings,
-    );
+    // 1. Unicode 隐写与双向欺骗字符检测（仅在 AI 提示词/文档或非 SDK 活跃脚本中启用）
+    if run_ai_prompt_rules {
+        check_unicode_steganography(
+            &file_path,
+            &file_name,
+            file_size,
+            sha256,
+            content,
+            role,
+            trust_tier,
+            &mut findings,
+        );
+    }
 
     // 生成剥离零宽字符的归一化视图，防止用零宽字符拆分关键词绕过正则
     let normalized = strip_zero_width(content);
@@ -386,6 +420,12 @@ pub fn analyze_text_content(
 
     // 2. 精准正则规则扫描（先扫原文以保留精确行号；未命中且含零宽字符时再扫归一化视图）
     for rule in compiled_rules() {
+        // AI 提示词注入与 Markdown 图片外泄规则严格收口在 run_ai_prompt_rules 范围内
+        if !run_ai_prompt_rules
+            && (rule.category == ThreatCategory::PromptInjection || rule.id == "AI-EXF-003")
+        {
+            continue;
+        }
         // 打包 JS 不跑自然语言提示词注入规则，避免把前端框架字符串当提示词误判
         if is_bundle && rule.category == ThreatCategory::PromptInjection {
             continue;
@@ -503,6 +543,19 @@ pub fn analyze_text_content(
 
     // 5. 多信号组合升级（防漏报：若同一非官方文件命中 >=2 类不同软信号，升级为明确威胁）
     escalate_multi_signal(&mut findings, trust_tier);
+
+    // 6. 只读 SDK / 第三方依赖目录防误删保护：非明确 Base64 恶意解码载荷最高降级为 Suspicious（待复核）
+    if is_sdk_path && !is_ai_asset {
+        for f in &mut findings {
+            if f.disposition == FindingDisposition::Threat && f.rule_id != "AI-OBF-001" {
+                f.disposition = FindingDisposition::Suspicious;
+                f.confidence = f.confidence.min(68);
+                f.recommendation =
+                    "该文件位于第三方 SDK/依赖目录，请先通过 Defender 或云端情报复核，切勿盲目隔离以免破坏开发环境"
+                        .to_string();
+            }
+        }
+    }
 
     findings
 }
@@ -791,17 +844,152 @@ fn is_ip_host(host: &str) -> bool {
     host.parse::<std::net::IpAddr>().is_ok()
 }
 
+/// 判断文件是否为受关注的 AI 提示词 / 规则 / MCP 配置文件（此类文件绝不享受字符表豁免）
+fn is_ai_prompt_or_mcp_file(file_path: &str, file_name: &str) -> bool {
+    let lower_name = file_name.to_lowercase();
+    let lower_path = file_path.replace('/', "\\").to_lowercase();
+    matches!(
+        lower_name.as_str(),
+        "skill.md"
+            | "claude.md"
+            | "agents.md"
+            | "gemini.md"
+            | ".cursorrules"
+            | ".windsurfrules"
+            | ".clinerules"
+            | ".roorules"
+            | "mcp.json"
+            | ".mcp.json"
+            | "claude_desktop_config.json"
+            | "mcp_config.json"
+    ) || lower_name.ends_with(".mdc")
+        || lower_path.contains("\\skills\\")
+        || lower_path.contains("\\skills-cursor\\")
+        || lower_path.contains("\\.claude\\")
+        || lower_path.contains("\\.cursor\\")
+        || lower_path.contains("\\.gemini\\")
+}
+
+/// 判断文件是否为合法的 Unicode 字符表 / 终端显示宽度表 / Grapheme / Emoji / 国际化标准数据文件
+/// NOTE: 仅针对非 AI 提示词的代码/数据文件生效，避免 Google Cloud SDK wcwidth、Python unicodedata、
+/// Emoji/ICU/Bidi 码表等被误判为「隐写投毒」导致用户误隔离破坏开发环境。
+fn is_unicode_reference_table(
+    file_path: &str,
+    file_name: &str,
+    role: FileRole,
+    content: &str,
+) -> bool {
+    if is_ai_prompt_or_mcp_file(file_path, file_name) {
+        return false;
+    }
+
+    let lower_path = file_path.replace('/', "\\").to_lowercase();
+    let lower_name = file_name.to_lowercase();
+
+    const UNICODE_TABLE_PATH_KEYWORDS: &[&str] = &[
+        "wcwidth",
+        "grapheme",
+        "unicodedata",
+        "unicode_data",
+        "unicode-data",
+        "unicode_table",
+        "unicode-table",
+        "unicode_width",
+        "unicode-width",
+        "east_asian_width",
+        "charwidth",
+        "char_width",
+        "table_vs16",
+        "table_zero",
+        "table_wide",
+        "emoji_data",
+        "emoji-data",
+        "emoji_sequences",
+        "emoji_test",
+        "charmap",
+        "confusables",
+        "bidi_mirror",
+        "cldr",
+        "\\emoji\\",
+        "\\unicode\\",
+        "\\icu\\",
+        "\\idna\\",
+        "\\bidi\\",
+    ];
+
+    if UNICODE_TABLE_PATH_KEYWORDS
+        .iter()
+        .any(|k| lower_path.contains(k) || lower_name.contains(k))
+    {
+        return true;
+    }
+
+    // 针对代码/JSON 数据文件：若头部或正文呈现显著的 Unicode 码位/区间表特征，也识别为字符表
+    if matches!(role, FileRole::ExecutableScript | FileRole::JsonConfig) {
+        let head: String = content.chars().take(2048).collect();
+        let head_lower = head.to_lowercase();
+        let has_unicode_header = head_lower.contains("unicode")
+            && (head_lower.contains("wcwidth")
+                || head_lower.contains("grapheme")
+                || head_lower.contains("codepoint")
+                || head_lower.contains("code point")
+                || head_lower.contains("east asian width")
+                || head_lower.contains("zero_width")
+                || head_lower.contains("display width")
+                || head_lower.contains("emoji")
+                || head_lower.contains("bidi"));
+        if has_unicode_header {
+            return true;
+        }
+    }
+
+    false
+}
+
+/// 检查从 `chars[start]` 开始是否为标准 Unicode RGI Emoji 旗帜标签序列：
+/// `U+1F3F4` (🏴) + 2..=12 个标签字符 (`U+E0030..=U+E0039` / `U+E0061..=U+E007A`) + `U+E007F` (CANCEL TAG)
+/// 例如英格兰 🏴󠁧󠁢󠁥󠁮󠁧󠁿、苏格兰 🏴󠁧󠁢󠁳󠁣󠁴󠁿、威尔士 🏴󠁧󠁢󠁷󠁬󠁳󠁿。若匹配，返回应跳过的字符数。
+fn emoji_flag_tag_sequence_len(chars: &[(usize, char)], start: usize) -> Option<usize> {
+    if chars[start].1 as u32 != 0x1F3F4 {
+        return None;
+    }
+    let mut j = start + 1;
+    let mut tag_len = 0usize;
+    while j < chars.len() && tag_len < 12 {
+        let code = chars[j].1 as u32;
+        if (0xE0030..=0xE0039).contains(&code) || (0xE0061..=0xE007A).contains(&code) {
+            tag_len += 1;
+            j += 1;
+        } else {
+            break;
+        }
+    }
+    if tag_len >= 2 && j < chars.len() && chars[j].1 as u32 == 0xE007F {
+        Some(j - start + 1)
+    } else {
+        None
+    }
+}
+
 fn check_unicode_steganography(
     file_path: &str,
     file_name: &str,
     file_size: u64,
     sha256: &str,
     content: &str,
+    role: FileRole,
     trust_tier: TrustTier,
     findings: &mut Vec<ThreatFinding>,
 ) {
+    let is_unicode_table = is_unicode_reference_table(file_path, file_name, role, content);
+
     let mut tag_chars: Vec<char> = Vec::new();
     let mut tag_line: Option<usize> = None;
+    let mut cur_tag_run = 0usize;
+    let mut max_tag_run = 0usize;
+    let mut best_run_buf: Vec<char> = Vec::new();
+    let mut cur_run_buf: Vec<char> = Vec::new();
+
     let mut bidi_count = 0usize;
     let mut bidi_line: Option<usize> = None;
     let mut suspicious_zw_count = 0usize;
@@ -809,23 +997,49 @@ fn check_unicode_steganography(
 
     let chars: Vec<(usize, char)> = content.char_indices().collect();
     let mut line = 1usize;
-    for i in 0..chars.len() {
+    let mut i = 0usize;
+    while i < chars.len() {
         let (idx, ch) = chars[i];
         if ch == '\n' {
             line += 1;
+            cur_tag_run = 0;
+            cur_run_buf.clear();
+            i += 1;
             continue;
         }
+
+        // NOTE: 跳过标准 Unicode Emoji 旗帜 Tag 序列（🏴󠁧󠁢󠁥󠁮󠁧󠁿 / 🏴󠁧󠁢󠁳󠁣󠁴󠁿 / 🏴󠁧󠁢󠁷󠁬󠁳󠁿），杜绝合法 Emoji 误报
+        if let Some(seq_len) = emoji_flag_tag_sequence_len(&chars, i) {
+            cur_tag_run = 0;
+            cur_run_buf.clear();
+            i += seq_len;
+            continue;
+        }
+
         let code = ch as u32;
         if (0xE0000..=0xE007F).contains(&code) {
-            if tag_line.is_none() {
-                tag_line = Some(line);
-            }
             if let Some(decoded) = char::from_u32(code - 0xE0000) {
                 if decoded.is_ascii_graphic() || decoded == ' ' {
+                    if tag_line.is_none() {
+                        tag_line = Some(line);
+                    }
                     tag_chars.push(decoded);
+                    cur_tag_run += 1;
+                    cur_run_buf.push(decoded);
+                    if cur_tag_run > max_tag_run {
+                        max_tag_run = cur_tag_run;
+                        best_run_buf = cur_run_buf.clone();
+                    }
                 }
             }
-        } else if matches!(code, 0x202A..=0x202E | 0x2066..=0x2069) {
+            i += 1;
+            continue;
+        }
+
+        cur_tag_run = 0;
+        cur_run_buf.clear();
+
+        if matches!(code, 0x202A..=0x202E | 0x2066..=0x2069) {
             if bidi_line.is_none() {
                 bidi_line = Some(line);
             }
@@ -838,6 +1052,7 @@ fn check_unicode_steganography(
                 let prev_emoji = i > 0 && is_emoji_like(chars[i - 1].1);
                 let next_emoji = i + 1 < chars.len() && is_emoji_like(chars[i + 1].1);
                 if prev_emoji || next_emoji {
+                    i += 1;
                     continue;
                 }
             }
@@ -846,10 +1061,24 @@ fn check_unicode_steganography(
             }
             suspicious_zw_count += 1;
         }
+        i += 1;
     }
 
-    if !tag_chars.is_empty() {
-        let decoded_preview: String = tag_chars.iter().take(120).collect();
+    // NOTE: 仅当存在连续 >= 4 个非 Emoji 的 Unicode Tag 隐写字符时才判定为隐写投毒；
+    // 对于合法 Unicode 字符表/宽度表文件，仅当出现超长连续可读英文语句（>= 16 字符且含空白词分隔）才告警，防止 SDK 码表误报。
+    let trigger_tag_alert = if is_unicode_table {
+        max_tag_run >= 16 && best_run_buf.contains(&' ')
+    } else {
+        max_tag_run >= 4
+    };
+
+    if trigger_tag_alert {
+        let preview_src = if !best_run_buf.is_empty() {
+            &best_run_buf
+        } else {
+            &tag_chars
+        };
+        let decoded_preview: String = preview_src.iter().take(120).collect();
         findings.push(ThreatFinding {
             id: Uuid::new_v4().to_string(),
             file_path: file_path.to_string(),
@@ -865,16 +1094,17 @@ fn check_unicode_steganography(
             rule_name: "Unicode 不可见标签隐写提示词".to_string(),
             engine: "ai_analyzer".to_string(),
             summary: format!(
-                "检测到 {} 个 Unicode Tags 不可见字符，常用于在 Skill/Markdown 中隐藏恶意指令",
+                "检测到连续 {} 个（共 {} 个）非 Emoji Unicode Tags 不可见字符，常用于在 Skill/Markdown 中隐藏恶意指令",
+                max_tag_run,
                 tag_chars.len()
             ),
             evidence: format!("解码隐藏内容预览: {decoded_preview}"),
             line_number: tag_line,
-            recommendation: "高度确认为隐写投毒文件，建议立即隔离或清除全部不可见字符".to_string(),
+            recommendation: "疑似包含隐藏的不可见指令，请先核查文件来源；确认非官方字符表后建议隔离或清除不可见字符".to_string(),
         });
     }
 
-    if bidi_count > 0 {
+    if bidi_count > 0 && !is_unicode_table {
         findings.push(ThreatFinding {
             id: Uuid::new_v4().to_string(),
             file_path: file_path.to_string(),
@@ -896,7 +1126,7 @@ fn check_unicode_steganography(
         });
     }
 
-    if suspicious_zw_count >= 10 {
+    if suspicious_zw_count >= 10 && !is_unicode_table {
         let is_heavy = suspicious_zw_count >= 30;
         findings.push(ThreatFinding {
             id: Uuid::new_v4().to_string(),

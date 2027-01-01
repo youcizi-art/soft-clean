@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Sparkles } from 'lucide-react'
+import { useI18n } from '../i18n'
 import { formatBytes } from '../utils/format'
 import { CountUp } from './MotionPrimitives'
 
@@ -15,11 +16,11 @@ interface CleanupOverlayProps {
   scopeLabel?: string
 }
 
-const CLEANUP_STAGES = [
-  '正在安全校验文件句柄并清理系统垃圾…',
-  '正在释放缓存碎片与临时占用空间…',
-  '正在回收磁盘空间并同步最新容量…',
-]
+const CLEANUP_STAGE_KEYS = [
+  'cleanupOverlay.stage1',
+  'cleanupOverlay.stage2',
+  'cleanupOverlay.stage3',
+] as const
 
 /** 向心吸入的碎片粒子极坐标配置（角度、延迟、尺寸、色系） */
 const PARTICLE_SEEDS = [
@@ -43,6 +44,7 @@ export function CleanupOverlay({
   itemCount,
   scopeLabel,
 }: CleanupOverlayProps) {
+  const { t } = useI18n()
   const [stageIdx, setStageIdx] = useState(0)
 
   // NOTE: 清理期间轮播阶段文案，给予持续活跃反馈，避免用户误以为界面卡住
@@ -52,7 +54,7 @@ export function CleanupOverlay({
       return
     }
     const timer = window.setInterval(() => {
-      setStageIdx((prev) => (prev + 1) % CLEANUP_STAGES.length)
+      setStageIdx((prev) => (prev + 1) % CLEANUP_STAGE_KEYS.length)
     }, 1800)
     return () => window.clearInterval(timer)
   }, [open])
@@ -72,7 +74,7 @@ export function CleanupOverlay({
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label="正在清理系统垃圾"
+            aria-label={t('cleanupOverlay.ariaLabel')}
             initial={{ opacity: 0, scale: 0.95, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 6 }}
@@ -210,7 +212,9 @@ export function CleanupOverlay({
                   className="text-[16px] font-extrabold tracking-tight text-slate-900 tabular-nums leading-none"
                 />
                 <span className="mt-1 text-[10px] font-semibold text-emerald-600">
-                  正在释放{itemCount > 0 ? ` · ${itemCount} 项` : ''}
+                  {itemCount > 0
+                    ? t('cleanupOverlay.releasingWithCount', { count: itemCount })
+                    : t('cleanupOverlay.releasing')}
                 </span>
               </div>
             </div>
@@ -219,7 +223,9 @@ export function CleanupOverlay({
             <div className="relative text-center space-y-3">
               <div>
                 <h2 className="text-[16px] font-extrabold tracking-tight text-slate-900">
-                  正在清理{scopeLabel ? ` ${scopeLabel}` : '系统垃圾'}
+                  {scopeLabel
+                    ? t('cleanupOverlay.titleScope', { scope: scopeLabel })
+                    : t('cleanupOverlay.titleDefault')}
                 </h2>
                 <div className="mt-1.5 min-h-[2.25rem] flex items-center justify-center px-1">
                   <AnimatePresence mode="wait">
@@ -231,7 +237,7 @@ export function CleanupOverlay({
                       transition={{ duration: 0.25 }}
                       className="text-xs text-slate-500 leading-relaxed"
                     >
-                      {CLEANUP_STAGES[stageIdx]}
+                      {t(CLEANUP_STAGE_KEYS[stageIdx])}
                     </motion.p>
                   </AnimatePresence>
                 </div>
@@ -247,8 +253,10 @@ export function CleanupOverlay({
                   />
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-slate-400 font-medium">
-                  <span>安全句柄校验中，完成后自动关闭</span>
-                  <span className="text-emerald-600 font-semibold">净化中…</span>
+                  <span>{t('cleanupOverlay.footerHint')}</span>
+                  <span className="text-emerald-600 font-semibold">
+                    {t('cleanupOverlay.purifying')}
+                  </span>
                 </div>
               </div>
             </div>

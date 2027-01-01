@@ -234,20 +234,35 @@ export default function App() {
                     cancelling={security.cancelling}
                     scanProgress={security.scanProgress}
                     report={security.report}
+                    checkpoint={security.checkpoint}
+                    intelConfig={security.intelConfig}
+                    savingIntelConfig={security.savingIntelConfig}
+                    llmConfig={security.llmConfig}
+                    savingLlmConfig={security.savingLlmConfig}
+                    llmResults={security.llmResults}
+                    reviewingLlmId={security.reviewingLlmId}
+                    activeReviewModal={security.activeReviewModal}
                     busyId={security.busyId}
                     intelResults={security.intelResults}
                     queryingIntelId={security.queryingIntelId}
                     updatingRules={security.updatingRules}
                     onStartScan={(mode, path) => void security.startScan(mode, path)}
+                    onResumeScan={() => void security.resumeScan()}
+                    onClearCheckpoint={() => void security.clearCheckpoint()}
+                    onSaveIntelConfig={(vt, ha) => security.saveIntelConfig(vt, ha)}
+                    onSaveLlmConfig={(ep, model, key) => security.saveLlmConfig(ep, model, key)}
+                    onReviewFindingWithLlm={(f) => void security.reviewFindingWithLlm(f)}
+                    onOpenReviewModal={(p) => security.setActiveReviewModal(p)}
                     onCancelScan={security.cancelScan}
                     onReloadRules={() => void security.reloadRules()}
                     onOpenRulesDir={() => void security.openRulesDir()}
                     onUpdateCommunityRules={() => void security.updateCommunityRules()}
                     onImportLocalYara={(path) => void security.importLocalYara(path)}
                     onQuarantineFinding={(f) => void security.quarantineFinding(f)}
+                    onDismissFinding={(id) => security.dismissFinding(id)}
                     onTrustFinding={(f) => void security.trustFinding(f)}
                     onRemoveWhitelist={(id) => void security.removeWhitelist(id)}
-                    onVerifyWithDefender={(path) => void security.verifyWithDefender(path)}
+                    onVerifyWithDefender={(f) => void security.verifyWithDefender(f)}
                     onQueryCloudIntel={(f) => void security.queryCloudIntel(f)}
                     onRestoreQuarantine={(id) => void security.restoreQuarantine(id)}
                     onDeleteQuarantine={(id) => void security.deleteQuarantine(id)}

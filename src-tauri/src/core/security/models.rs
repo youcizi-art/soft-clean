@@ -11,12 +11,14 @@ pub enum ThreatSeverity {
     Low,
 }
 
-/// 处置分级：明确威胁 vs 仅供参考的安全审查提示
+/// 处置分级：确诊高危威胁 / 可疑待复核 / 安全审查提示
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FindingDisposition {
-    /// 高置信度威胁（计入红色告警角标，支持移入隔离区）
+    /// 高置信度确诊威胁（计入红色告警角标，支持移入隔离区）
     Threat,
+    /// 可疑待复核（单条社区 YARA 或未证实启发式线索，引导 Defender/云端复核而非默认诱导隔离）
+    Suspicious,
     /// 安全审查提示（官方域名安装命令、文档讨论关键词等，默认不标红、不直接提供隔离按钮）
     Advisory,
 }
@@ -125,11 +127,100 @@ pub struct SecurityScanReport {
     pub duration_ms: u64,
     pub yara_rule_count: usize,
     pub discovered_ai_assets: Vec<AiAssetItem>,
-    /// 高置信度威胁列表
+    /// 高置信度确诊威胁列表
     pub findings: Vec<ThreatFinding>,
+    /// 可疑待复核列表（未经过二阶段确诊的单点启发式或社区规则命中）
+    #[serde(default)]
+    pub suspicious: Vec<ThreatFinding>,
     /// 安全审查提示列表（低风险 / 官方域名安装命令 / 弱信号）
     pub advisories: Vec<ThreatFinding>,
     pub cancelled: bool,
+    /// 是否存在可续扫的断点快照（仅在中断扫描且断点落盘后为 true）
+    pub resumable: bool,
+}
+
+/// 安全扫描断点快照（持久化于应用数据目录，支持中断后从断点续扫）
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SecurityScanCheckpoint {
+    pub mode: ScanMode,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub custom_path: Option<String>,
+    pub target_label: String,
+    /// 多根目录模式（QuickMalware）当前所在根目录索引
+    #[serde(default)]
+    pub root_index: usize,
+    /// 上一批完整扫完的最后一个文件相对路径组件，用于确定性字典序子树快进
+    #[serde(default)]
+    pub resume_after_components: Vec<String>,
+    /// AI 生态体检模式已扫完的资产索引
+    #[serde(default)]
+    pub ai_resume_index: usize,
+    pub scanned_files: u64,
+    pub skipped_files: u64,
+    pub whitelisted_skipped: u64,
+    pub elapsed_ms: u64,
+    #[serde(default)]
+    pub discovered_ai_assets: Vec<AiAssetItem>,
+    #[serde(default)]
+    pub findings: Vec<ThreatFinding>,
+    #[serde(default)]
+    pub suspicious: Vec<ThreatFinding>,
+    #[serde(default)]
+    pub advisories: Vec<ThreatFinding>,
+    pub saved_at: String,
+}
+
+/// 断点摘要（供安全扫描首页展示快捷「继续扫描」入口）
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SecurityCheckpointSummary {
+    pub mode: ScanMode,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub custom_path: Option<String>,
+    pub target_label: String,
+    pub scanned_files: u64,
+    pub threats_found: usize,
+    #[serde(default)]
+    pub suspicious_found: usize,
+    pub advisories_found: usize,
+    pub saved_at: String,
+}
+
+/// 云端威胁情报 API Key 脱敏状态（不向前端返回完整明文密钥）
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IntelConfigStatus {
+    pub has_virustotal_key: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub virustotal_key_masked: Option<String>,
+    pub has_hybrid_analysis_key: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hybrid_analysis_key_masked: Option<String>,
+}
+
+/// LLM 二阶段语义复核引擎配置脱敏状态（支持 OpenAI 兼容 API 与本地 Ollama）
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LlmConfigStatus {
+    pub configured: bool,
+    pub endpoint: String,
+    pub model: String,
+    pub has_api_key: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub api_key_masked: Option<String>,
+}
+
+/// LLM 二阶段语义复核裁决结果
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LlmReviewResult {
+    /// "malicious" | "suspicious" | "benign"
+    pub verdict: String,
+    pub confidence: u8,
+    pub summary: String,
+    pub reason: String,
+    pub model_used: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

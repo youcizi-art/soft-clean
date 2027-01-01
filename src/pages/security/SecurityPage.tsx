@@ -3,6 +3,7 @@ import { open } from '@tauri-apps/plugin-dialog'
 import type { ScanMode, ThreatSeverity } from '../../types'
 import { useI18n } from '../../i18n'
 import { useSecurityLabels } from './securityLabels'
+import { IntelConfigModal } from './IntelConfigModal'
 import { SecurityHomeView } from './SecurityHomeView'
 import { SecurityQuarantineView } from './SecurityQuarantineView'
 import { SecurityResultView } from './SecurityResultView'
@@ -25,14 +26,29 @@ export function SecurityPage({
   cancelling,
   scanProgress,
   report,
+  checkpoint,
+  intelConfig,
+  savingIntelConfig,
+  llmConfig,
+  savingLlmConfig,
+  llmResults,
+  reviewingLlmId,
+  activeReviewModal,
   busyId,
   onStartScan,
+  onResumeScan,
+  onClearCheckpoint,
+  onSaveIntelConfig,
+  onSaveLlmConfig,
+  onReviewFindingWithLlm,
+  onOpenReviewModal,
   onCancelScan,
   onReloadRules,
   onOpenRulesDir,
   onUpdateCommunityRules,
   onImportLocalYara,
   onQuarantineFinding,
+  onDismissFinding,
   onTrustFinding,
   onRemoveWhitelist,
   onVerifyWithDefender,
@@ -47,6 +63,7 @@ export function SecurityPage({
   const [resultTab, setResultTab] = useState<ResultTab>('findings')
   const [customPath, setCustomPath] = useState('')
   const [severityFilter, setSeverityFilter] = useState<ThreatSeverity | 'all'>('all')
+  const [intelModalOpen, setIntelModalOpen] = useState(false)
 
   useEffect(() => {
     if (scanning) setView('result')
@@ -67,6 +84,12 @@ export function SecurityPage({
     setResultTab('findings')
     setView('result')
     onStartScan(mode, path)
+  }
+
+  const resumeAndEnter = () => {
+    setResultTab('findings')
+    setView('result')
+    onResumeScan()
   }
 
   const handlePickDirectory = async () => {
@@ -132,55 +155,95 @@ export function SecurityPage({
 
   if (view === 'result') {
     return (
-      <SecurityResultView
-        scanning={scanning}
-        cancelling={cancelling}
-        scanProgress={scanProgress}
-        scanPct={scanPct}
-        report={report}
-        resultTab={resultTab}
-        severityFilter={severityFilter}
-        filteredFindings={filteredFindings}
-        severityMeta={severityMeta}
-        categoryLabels={categoryLabels}
-        assetKindLabels={assetKindLabels}
-        busyId={busyId}
-        defenderResults={defenderResults}
-        verifyingPath={verifyingPath}
-        intelResults={intelResults}
-        queryingIntelId={queryingIntelId}
-        onBackHome={() => setView('home')}
-        onCancelScan={onCancelScan}
-        onSetResultTab={setResultTab}
-        onSetSeverityFilter={setSeverityFilter}
-        onRevealFile={onRevealFile}
-        onVerifyWithDefender={onVerifyWithDefender}
-        onQueryCloudIntel={onQueryCloudIntel}
-        onTrustFinding={onTrustFinding}
-        onQuarantineFinding={onQuarantineFinding}
-      />
+      <>
+        <SecurityResultView
+          scanning={scanning}
+          cancelling={cancelling}
+          scanProgress={scanProgress}
+          scanPct={scanPct}
+          report={report}
+          checkpoint={checkpoint}
+          resultTab={resultTab}
+          severityFilter={severityFilter}
+          filteredFindings={filteredFindings}
+          severityMeta={severityMeta}
+          categoryLabels={categoryLabels}
+          assetKindLabels={assetKindLabels}
+          busyId={busyId}
+          defenderResults={defenderResults}
+          verifyingPath={verifyingPath}
+          intelResults={intelResults}
+          queryingIntelId={queryingIntelId}
+          llmResults={llmResults}
+          reviewingLlmId={reviewingLlmId}
+          activeReviewModal={activeReviewModal}
+          onBackHome={() => setView('home')}
+          onResumeScan={resumeAndEnter}
+          onClearCheckpoint={onClearCheckpoint}
+          onCancelScan={onCancelScan}
+          onSetResultTab={setResultTab}
+          onSetSeverityFilter={setSeverityFilter}
+          onRevealFile={onRevealFile}
+          onVerifyWithDefender={onVerifyWithDefender}
+          onQueryCloudIntel={onQueryCloudIntel}
+          onReviewFindingWithLlm={onReviewFindingWithLlm}
+          onOpenReviewModal={onOpenReviewModal}
+          onOpenIntelConfig={() => setIntelModalOpen(true)}
+          onDismissFinding={onDismissFinding}
+          onTrustFinding={onTrustFinding}
+          onQuarantineFinding={onQuarantineFinding}
+        />
+        <IntelConfigModal
+          open={intelModalOpen}
+          config={intelConfig}
+          saving={savingIntelConfig}
+          llmConfig={llmConfig}
+          savingLlm={savingLlmConfig}
+          onClose={() => setIntelModalOpen(false)}
+          onSave={onSaveIntelConfig}
+          onSaveLlm={onSaveLlmConfig}
+        />
+      </>
     )
   }
 
   return (
-    <SecurityHomeView
-      engineInfo={engineInfo}
-      quarantineRecords={quarantineRecords}
-      whitelistEntries={whitelistEntries}
-      updatingRules={updatingRules}
-      scanning={scanning}
-      customPath={customPath}
-      report={report}
-      onUpdateCommunityRules={onUpdateCommunityRules}
-      onImportYara={() => void handleImportYara()}
-      onOpenRulesDir={onOpenRulesDir}
-      onReloadRules={onReloadRules}
-      onStartScan={(mode) => startAndEnter(mode)}
-      onPickDirectory={() => void handlePickDirectory()}
-      onPickFile={() => void handlePickFile()}
-      onOpenQuarantine={() => setView('quarantine')}
-      onOpenWhitelist={() => setView('whitelist')}
-      onOpenLastReport={() => setView('result')}
-    />
+    <>
+      <SecurityHomeView
+        engineInfo={engineInfo}
+        quarantineRecords={quarantineRecords}
+        whitelistEntries={whitelistEntries}
+        updatingRules={updatingRules}
+        scanning={scanning}
+        customPath={customPath}
+        report={report}
+        checkpoint={checkpoint}
+        intelConfig={intelConfig}
+        llmConfig={llmConfig}
+        onUpdateCommunityRules={onUpdateCommunityRules}
+        onImportYara={() => void handleImportYara()}
+        onOpenRulesDir={onOpenRulesDir}
+        onReloadRules={onReloadRules}
+        onOpenIntelConfig={() => setIntelModalOpen(true)}
+        onStartScan={(mode) => startAndEnter(mode)}
+        onResumeScan={resumeAndEnter}
+        onClearCheckpoint={onClearCheckpoint}
+        onPickDirectory={() => void handlePickDirectory()}
+        onPickFile={() => void handlePickFile()}
+        onOpenQuarantine={() => setView('quarantine')}
+        onOpenWhitelist={() => setView('whitelist')}
+        onOpenLastReport={() => setView('result')}
+      />
+      <IntelConfigModal
+        open={intelModalOpen}
+        config={intelConfig}
+        saving={savingIntelConfig}
+        llmConfig={llmConfig}
+        savingLlm={savingLlmConfig}
+        onClose={() => setIntelModalOpen(false)}
+        onSave={onSaveIntelConfig}
+        onSaveLlm={onSaveLlmConfig}
+      />
+    </>
   )
 }

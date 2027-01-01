@@ -232,3 +232,62 @@ pub fn open_directory(path: &str) -> RoomResult<()> {
         .map_err(|_| RoomError::InvalidTarget("无法打开对应目录".into()))?;
     Ok(())
 }
+
+/// 解析 Windows 系统代理或环境变量代理（供 ureq 访问 VirusTotal / Hybrid Analysis / 远程 LLM 使用）
+pub fn detect_system_http_proxy() -> Option<String> {
+    for key in ["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"] {
+        if let Ok(val) = std::env::var(key) {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                return Some(normalize_proxy_url(trimmed));
+            }
+        }
+    }
+
+    let hkcu = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER);
+    let internet = hkcu
+        .open_subkey("Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings")
+        .ok()?;
+    let enabled: u32 = internet.get_value("ProxyEnable").unwrap_or(0);
+    if enabled != 1 {
+        return None;
+    }
+    let server: String = internet.get_value("ProxyServer").ok()?;
+    parse_windows_proxy_server(&server)
+}
+
+fn normalize_proxy_url(raw: &str) -> String {
+    if raw.contains("://") {
+        raw.to_string()
+    } else {
+        format!("http://{raw}")
+    }
+}
+
+fn parse_windows_proxy_server(server: &str) -> Option<String> {
+    let trimmed = server.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    // 兼容 "http=127.0.0.1:7897;https=127.0.0.1:7897" 与直接 "127.0.0.1:7897" 两种格式
+    if trimmed.contains('=') {
+        let mut fallback = None;
+        for part in trimmed.split(';') {
+            let Some((scheme, addr)) = part.split_once('=') else {
+                continue;
+            };
+            let addr = addr.trim();
+            if addr.is_empty() {
+                continue;
+            }
+            if scheme.trim().eq_ignore_ascii_case("https") {
+                return Some(normalize_proxy_url(addr));
+            }
+            if scheme.trim().eq_ignore_ascii_case("http") && fallback.is_none() {
+                fallback = Some(normalize_proxy_url(addr));
+            }
+        }
+        return fallback;
+    }
+    Some(normalize_proxy_url(trimmed))
+}

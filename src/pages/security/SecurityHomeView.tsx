@@ -8,13 +8,19 @@ import {
   FilePlus2,
   FolderOpen,
   FolderSearch,
+  KeyRound,
+  Play,
   RefreshCw,
   ShieldAlert,
+  X,
   Zap,
 } from 'lucide-react'
 import type {
+  IntelConfigStatus,
+  LlmConfigStatus,
   QuarantineRecord,
   ScanMode,
+  SecurityCheckpointSummary,
   SecurityEngineInfo,
   SecurityScanReport,
   WhitelistEntry,
@@ -31,11 +37,17 @@ interface SecurityHomeViewProps {
   scanning: boolean
   customPath: string
   report: SecurityScanReport | null
+  checkpoint: SecurityCheckpointSummary | null
+  intelConfig: IntelConfigStatus | null
+  llmConfig: LlmConfigStatus | null
   onUpdateCommunityRules: () => void
   onImportYara: () => void
   onOpenRulesDir: () => void
   onReloadRules: () => void
+  onOpenIntelConfig: () => void
   onStartScan: (mode: ScanMode) => void
+  onResumeScan: () => void
+  onClearCheckpoint: () => void
   onPickDirectory: () => void
   onPickFile: () => void
   onOpenQuarantine: () => void
@@ -51,11 +63,17 @@ export function SecurityHomeView({
   scanning,
   customPath,
   report,
+  checkpoint,
+  intelConfig,
+  llmConfig,
   onUpdateCommunityRules,
   onImportYara,
   onOpenRulesDir,
   onReloadRules,
+  onOpenIntelConfig,
   onStartScan,
+  onResumeScan,
+  onClearCheckpoint,
   onPickDirectory,
   onPickFile,
   onOpenQuarantine,
@@ -115,6 +133,20 @@ export function SecurityHomeView({
             >
               <RefreshCw className="w-3.5 h-3.5" />
               {t('security.reload')}
+            </button>
+            <button
+              type="button"
+              onClick={onOpenIntelConfig}
+              className="text-xs px-3 py-1.5 rounded-full border border-violet-200 bg-violet-50/70 text-violet-700 hover:bg-violet-100/80 flex items-center gap-1.5 cursor-pointer font-medium"
+              title={t('security.cloudConfigBtnTitle')}
+            >
+              <KeyRound className="w-3.5 h-3.5" />
+              {t('security.cloudConfigBtn')}
+              {(intelConfig?.hasVirustotalKey ||
+                intelConfig?.hasHybridAnalysisKey ||
+                llmConfig?.configured) && (
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              )}
             </button>
           </div>
         </div>
@@ -294,6 +326,47 @@ export function SecurityHomeView({
           <ChevronRight className="w-4 h-4 text-slate-400" />
         </button>
       </section>
+
+      {checkpoint && !scanning && (
+        <div className="w-full rounded-2xl border border-amber-200/90 bg-gradient-to-r from-amber-50 via-orange-50/70 to-white p-4 shadow-[0_6px_20px_-10px_rgba(245,158,11,0.3)] flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+              <Play className="w-4 h-4 fill-current" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-extrabold text-slate-900">
+                {t('security.checkpointBannerTitle')}
+              </div>
+              <div className="text-[11px] text-slate-600 truncate mt-0.5">
+                {t('security.checkpointBannerMeta', {
+                  target: checkpoint.targetLabel,
+                  scanned: checkpoint.scannedFiles,
+                  threats: checkpoint.threatsFound,
+                  advisories: checkpoint.advisoriesFound,
+                })}
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onResumeScan}
+              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-white px-4 py-2 text-xs font-bold shadow-sm hover:from-amber-600 hover:to-orange-600 cursor-pointer"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              {t('security.resumeScan')}
+            </button>
+            <button
+              type="button"
+              onClick={onClearCheckpoint}
+              title={t('security.clearCheckpointTitle')}
+              className="p-2 rounded-full border border-slate-200 bg-white text-slate-400 hover:text-slate-600 hover:bg-slate-50 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {report && !scanning && (
         <button

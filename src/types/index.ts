@@ -190,7 +190,7 @@ export interface JournalEntry {
 }
 
 export type ThreatSeverity = 'critical' | 'high' | 'medium' | 'low'
-export type FindingDisposition = 'threat' | 'advisory'
+export type FindingDisposition = 'threat' | 'suspicious' | 'advisory'
 export type TrustTier = 'official_builtin' | 'standard'
 export type ThreatCategory =
   | 'prompt_injection'
@@ -255,8 +255,44 @@ export interface SecurityScanReport {
   yaraRuleCount: number
   discoveredAiAssets: AiAssetItem[]
   findings: ThreatFinding[]
+  suspicious?: ThreatFinding[]
   advisories: ThreatFinding[]
   cancelled: boolean
+  resumable?: boolean
+}
+
+export interface SecurityCheckpointSummary {
+  mode: ScanMode
+  customPath?: string | null
+  targetLabel: string
+  scannedFiles: number
+  threatsFound: number
+  suspiciousFound?: number
+  advisoriesFound: number
+  savedAt: string
+}
+
+export interface IntelConfigStatus {
+  hasVirustotalKey: boolean
+  virustotalKeyMasked?: string | null
+  hasHybridAnalysisKey: boolean
+  hybridAnalysisKeyMasked?: string | null
+}
+
+export interface LlmConfigStatus {
+  configured: boolean
+  endpoint: string
+  model: string
+  hasApiKey: boolean
+  apiKeyMasked?: string | null
+}
+
+export interface LlmReviewResult {
+  verdict: 'malicious' | 'suspicious' | 'benign'
+  confidence: number
+  summary: string
+  reason: string
+  modelUsed: string
 }
 
 export interface QuarantineRecord {
@@ -313,15 +349,44 @@ export interface RulesUpdateReport {
   sources: RuleSourceStatus[]
 }
 
+export interface IntelSourceCheck {
+  provider: 'malwarebazaar' | 'threatfox' | 'virustotal' | 'hybrid_analysis' | string
+  status:
+    | 'malicious'
+    | 'benign'
+    | 'low_consensus'
+    | 'not_found'
+    | 'not_configured'
+    | 'skipped'
+    | 'auth_error'
+    | 'rate_limited'
+    | 'error'
+    | string
+  maliciousCount?: number | null
+  totalCount?: number | null
+  threatScore?: number | null
+  verdictRaw?: string | null
+  detailRaw?: string | null
+}
+
 export interface CloudIntelResult {
   queriedHash: string
   hashMatched: boolean
+  consensusBenign?: boolean
+  verdictCode?: 'malicious' | 'benign' | 'unknown' | string
   malwareFamily?: string | null
   malwareTags: string[]
   firstSeen?: string | null
   iocQueried?: string | null
   iocMatched: boolean
   iocMalware?: string | null
+  vtMalicious?: number | null
+  vtTotal?: number | null
+  vtSummary?: string | null
+  haVerdict?: string | null
+  haThreatScore?: number | null
+  haSummary?: string | null
+  sources?: IntelSourceCheck[]
   verdict: string
   detail: string
 }

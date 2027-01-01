@@ -4,16 +4,21 @@ import { listen } from '@tauri-apps/api/event'
 import type {
   CloudIntelResult,
   DefenderCheckResult,
+  IntelConfigStatus,
+  LlmConfigStatus,
+  LlmReviewResult,
   QuarantineRecord,
   RulesUpdateReport,
   ScanMode,
+  SecurityCheckpointSummary,
   SecurityEngineInfo,
   SecurityScanProgress,
   SecurityScanReport,
   ThreatFinding,
   WhitelistEntry,
 } from '../types'
-import { localizeError, localizeSecurityText, useI18n } from '../i18n'
+import type { ReviewModalPayload } from '../pages/security/ReviewDetailModal'
+import { localizeError, useI18n } from '../i18n'
 
 interface UseSecurityScanOptions {
   onNotify: (msg: string) => void
@@ -23,7 +28,7 @@ interface UseSecurityScanOptions {
  * 安全扫描、白名单、Defender 复核与隔离区管理 Hook
  */
 export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const [engineInfo, setEngineInfo] = useState<SecurityEngineInfo | null>(null)
   const [quarantineRecords, setQuarantineRecords] = useState<QuarantineRecord[]>([])
   const [whitelistEntries, setWhitelistEntries] = useState<WhitelistEntry[]>([])
@@ -36,18 +41,32 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
   const [cancelling, setCancelling] = useState(false)
   const [scanProgress, setScanProgress] = useState<SecurityScanProgress | null>(null)
   const [report, setReport] = useState<SecurityScanReport | null>(null)
+  const [checkpoint, setCheckpoint] = useState<SecurityCheckpointSummary | null>(null)
+  const [intelConfig, setIntelConfig] = useState<IntelConfigStatus | null>(null)
+  const [savingIntelConfig, setSavingIntelConfig] = useState(false)
+  const [llmConfig, setLlmConfig] = useState<LlmConfigStatus | null>(null)
+  const [savingLlmConfig, setSavingLlmConfig] = useState(false)
+  const [llmResults, setLlmResults] = useState<Record<string, LlmReviewResult>>({})
+  const [reviewingLlmId, setReviewingLlmId] = useState<string | null>(null)
+  const [activeReviewModal, setActiveReviewModal] = useState<ReviewModalPayload | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
 
   const refreshSecurityMeta = useCallback(async () => {
     try {
-      const [info, records, whitelist] = await Promise.all([
+      const [info, records, whitelist, cp, intelCfg, llmCfg] = await Promise.all([
         invoke<SecurityEngineInfo>('get_security_engine_info'),
         invoke<QuarantineRecord[]>('list_quarantine_records'),
         invoke<WhitelistEntry[]>('list_security_whitelist'),
+        invoke<SecurityCheckpointSummary | null>('get_security_scan_checkpoint'),
+        invoke<IntelConfigStatus>('get_intel_config_status'),
+        invoke<LlmConfigStatus>('get_llm_config_status'),
       ])
       setEngineInfo(info)
       setQuarantineRecords(records)
       setWhitelistEntries(whitelist)
+      setCheckpoint(cp)
+      setIntelConfig(intelCfg)
+      setLlmConfig(llmCfg)
     } catch (err) {
       onNotify(t('toast.security.engineLoadFailed', { error: localizeError(String(err), t) }))
     }
@@ -96,9 +115,126 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
         setScanning(false)
         setCancelling(false)
         setScanProgress(null)
+        void invoke<SecurityCheckpointSummary | null>('get_security_scan_checkpoint')
+          .then(setCheckpoint)
+          .catch(() => {})
       }
     },
     [onNotify, t],
+  )
+
+  const resumeScan = useCallback(async () => {
+    setScanning(true)
+    setCancelling(false)
+    setScanProgress(null)
+    try {
+      const res = await invoke<SecurityScanReport>('resume_security_scan')
+      setReport(res)
+      if (res.cancelled) {
+        onNotify(t('toast.security.cancelled'))
+      } else if (res.findings.length === 0) {
+        if (res.advisories.length > 0) {
+          onNotify(
+            t('toast.security.cleanWithAdvisories', {
+              files: res.scannedFiles,
+              count: res.advisories.length,
+            }),
+          )
+        } else {
+          onNotify(t('toast.security.clean', { files: res.scannedFiles }))
+        }
+      } else {
+        onNotify(t('toast.security.threatsFound', { count: res.findings.length }))
+      }
+    } catch (err) {
+      onNotify(t('toast.security.scanFailed', { error: localizeError(String(err), t) }))
+    } finally {
+      setScanning(false)
+      setCancelling(false)
+      setScanProgress(null)
+      void invoke<SecurityCheckpointSummary | null>('get_security_scan_checkpoint')
+        .then(setCheckpoint)
+        .catch(() => {})
+    }
+  }, [onNotify, t])
+
+  const clearCheckpoint = useCallback(async () => {
+    try {
+      await invoke('clear_security_scan_checkpoint')
+      setCheckpoint(null)
+      setReport((prev) => (prev ? { ...prev, resumable: false } : prev))
+      onNotify(t('toast.security.checkpointCleared'))
+    } catch {
+      onNotify(t('toast.security.checkpointClearFailed'))
+    }
+  }, [onNotify, t])
+
+  const saveIntelConfig = useCallback(
+    async (vtKey?: string, haKey?: string) => {
+      setSavingIntelConfig(true)
+      try {
+        const next = await invoke<IntelConfigStatus>('save_intel_config', {
+          virustotalApiKey: vtKey ?? null,
+          hybridAnalysisApiKey: haKey ?? null,
+        })
+        setIntelConfig(next)
+        onNotify(t('toast.security.intelConfigSaved'))
+      } catch (err) {
+        onNotify(
+          t('toast.security.intelConfigSaveFailed', { error: localizeError(String(err), t) }),
+        )
+      } finally {
+        setSavingIntelConfig(false)
+      }
+    },
+    [onNotify, t],
+  )
+
+  const saveLlmConfig = useCallback(
+    async (endpoint: string, model: string, apiKey?: string) => {
+      setSavingLlmConfig(true)
+      try {
+        const next = await invoke<LlmConfigStatus>('save_llm_config', {
+          endpoint,
+          model,
+          apiKey: apiKey ?? null,
+        })
+        setLlmConfig(next)
+        onNotify(t('toast.security.llmConfigSaved'))
+      } catch (err) {
+        onNotify(t('toast.security.llmConfigSaveFailed', { error: localizeError(String(err), t) }))
+      } finally {
+        setSavingLlmConfig(false)
+      }
+    },
+    [onNotify, t],
+  )
+
+  const reviewFindingWithLlm = useCallback(
+    async (finding: ThreatFinding) => {
+      setReviewingLlmId(finding.id)
+      try {
+        const res = await invoke<LlmReviewResult>('review_finding_with_llm', {
+          filePath: finding.filePath,
+          ruleId: finding.ruleId,
+          ruleName: finding.ruleName,
+          evidence: finding.evidence,
+          lineNumber: finding.lineNumber ?? null,
+          locale,
+        })
+        setLlmResults((prev) => ({ ...prev, [finding.id]: res }))
+        setActiveReviewModal({ kind: 'llm', finding, result: res })
+      } catch (err) {
+        setActiveReviewModal({
+          kind: 'llm',
+          finding,
+          error: localizeError(String(err), t),
+        })
+      } finally {
+        setReviewingLlmId(null)
+      }
+    },
+    [locale, t],
   )
 
   const cancelScan = useCallback(() => {
@@ -144,6 +280,9 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
             ? {
                 ...prev,
                 findings: prev.findings.filter((f) => f.filePath.toLowerCase() !== lower),
+                suspicious: (prev.suspicious ?? []).filter(
+                  (f) => f.filePath.toLowerCase() !== lower,
+                ),
                 advisories: prev.advisories.filter((f) => f.filePath.toLowerCase() !== lower),
               }
             : prev,
@@ -158,6 +297,19 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
     },
     [onNotify, refreshSecurityMeta, t],
   )
+
+  const dismissFinding = useCallback((findingId: string) => {
+    setReport((prev) =>
+      prev
+        ? {
+            ...prev,
+            findings: prev.findings.filter((f) => f.id !== findingId),
+            suspicious: (prev.suspicious ?? []).filter((f) => f.id !== findingId),
+            advisories: prev.advisories.filter((f) => f.id !== findingId),
+          }
+        : prev,
+    )
+  }, [])
 
   const trustFinding = useCallback(
     async (finding: ThreatFinding) => {
@@ -178,6 +330,9 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
                 ...prev,
                 whitelistedSkipped: prev.whitelistedSkipped + 1,
                 findings: prev.findings.filter((f) => f.filePath.toLowerCase() !== lower),
+                suspicious: (prev.suspicious ?? []).filter(
+                  (f) => f.filePath.toLowerCase() !== lower,
+                ),
                 advisories: prev.advisories.filter((f) => f.filePath.toLowerCase() !== lower),
               }
             : prev,
@@ -210,19 +365,24 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
   )
 
   const verifyWithDefender = useCallback(
-    async (path: string) => {
+    async (finding: ThreatFinding) => {
+      const path = finding.filePath
       setVerifyingPath(path)
       try {
         const res = await invoke<DefenderCheckResult>('verify_file_with_defender', { path })
         setDefenderResults((prev) => ({ ...prev, [path]: res }))
-        onNotify(t('toast.security.defenderResult', { verdict: localizeSecurityText(res.verdict, t) }))
+        setActiveReviewModal({ kind: 'defender', finding, result: res })
       } catch (err) {
-        onNotify(t('toast.security.defenderFailed', { error: localizeError(String(err), t) }))
+        setActiveReviewModal({
+          kind: 'defender',
+          finding,
+          error: localizeError(String(err), t),
+        })
       } finally {
         setVerifyingPath((cur) => (cur === path ? null : cur))
       }
     },
-    [onNotify, t],
+    [t],
   )
 
   const updateCommunityRules = useCallback(async () => {
@@ -275,14 +435,18 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
           evidence: finding.evidence || null,
         })
         setIntelResults((prev) => ({ ...prev, [finding.id]: res }))
-        onNotify(t('toast.security.intelResult', { verdict: localizeSecurityText(res.verdict, t) }))
+        setActiveReviewModal({ kind: 'intel', finding, result: res })
       } catch (err) {
-        onNotify(t('toast.security.intelFailed', { error: localizeError(String(err), t) }))
+        setActiveReviewModal({
+          kind: 'intel',
+          finding,
+          error: localizeError(String(err), t),
+        })
       } finally {
         setQueryingIntelId((cur) => (cur === finding.id ? null : cur))
       }
     },
-    [onNotify, t],
+    [t],
   )
 
   const restoreQuarantine = useCallback(
@@ -330,14 +494,29 @@ export function useSecurityScan({ onNotify }: UseSecurityScanOptions) {
     cancelling,
     scanProgress,
     report,
+    checkpoint,
+    intelConfig,
+    savingIntelConfig,
+    llmConfig,
+    savingLlmConfig,
+    llmResults,
+    reviewingLlmId,
+    activeReviewModal,
+    setActiveReviewModal,
     busyId,
     startScan,
+    resumeScan,
+    clearCheckpoint,
+    saveIntelConfig,
+    saveLlmConfig,
+    reviewFindingWithLlm,
     cancelScan,
     reloadRules,
     openRulesDir,
     updateCommunityRules,
     importLocalYara,
     quarantineFinding,
+    dismissFinding,
     trustFinding,
     removeWhitelist,
     verifyWithDefender,

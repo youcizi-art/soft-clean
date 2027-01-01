@@ -38,6 +38,9 @@ pub fn run() {
             commands::reload_yara_rules,
             commands::start_security_scan,
             commands::cancel_security_scan,
+            commands::resume_security_scan,
+            commands::get_security_scan_checkpoint,
+            commands::clear_security_scan_checkpoint,
             commands::list_quarantine_records,
             commands::quarantine_threat_file,
             commands::restore_quarantine_record,
@@ -50,6 +53,11 @@ pub fn run() {
             commands::update_community_yara_rules,
             commands::import_local_yara_rule,
             commands::query_cloud_threat_intel,
+            commands::get_intel_config_status,
+            commands::save_intel_config,
+            commands::get_llm_config_status,
+            commands::save_llm_config,
+            commands::review_finding_with_llm,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

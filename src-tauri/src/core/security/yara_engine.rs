@@ -244,9 +244,12 @@ pub fn scan_bytes_with_yara(
         let mut title = ident.clone();
         let mut severity = ThreatSeverity::High;
         let mut category = ThreatCategory::MalwareSignature;
-        let mut scope = "any".to_string();
+        // NOTE: 社区/外部规则若未显式声明 scope，默认限定为 script_or_binary，避免对普通文档/源码大面积误报
+        let mut scope: Option<String> = None;
         let mut summary = format!("命中 YARA 特征规则 {ident}");
-        let mut recommendation = "建议先移入隔离区，确认非误报后再彻底删除".to_string();
+        let mut recommendation =
+            "命中社区通用启发式规则，建议先使用 Defender 或云端多引擎复核确认后再决定是否隔离"
+                .to_string();
 
         for (key, val) in rule.metadata() {
             if let MetaValue::String(s) = val {
@@ -255,7 +258,7 @@ pub fn scan_bytes_with_yara(
                     "title" | "description" => title = s.to_string(),
                     "summary" => summary = s.to_string(),
                     "recommendation" => recommendation = s.to_string(),
-                    "scope" => scope = s.to_lowercase(),
+                    "scope" => scope = Some(s.to_lowercase()),
                     "severity" => {
                         severity = match s.to_lowercase().as_str() {
                             "critical" => ThreatSeverity::Critical,
@@ -278,8 +281,15 @@ pub fn scan_bytes_with_yara(
             }
         }
 
+        let is_builtin = rule_id.starts_with("YARA-");
+        let effective_scope = scope.as_deref().unwrap_or(if is_builtin {
+            "any"
+        } else {
+            "script_or_binary"
+        });
+
         // NOTE: 纯 Markdown 文档不运行 script_or_binary 作用域的木马规则，避免说明文档示例误报
-        if scope == "script_or_binary" && role == FileRole::MarkdownDoc {
+        if effective_scope == "script_or_binary" && role == FileRole::MarkdownDoc {
             continue;
         }
 
@@ -293,6 +303,14 @@ pub fn scan_bytes_with_yara(
             format!("命中特征标识: {}", matched_patterns.join(", "))
         };
 
+        // NOTE: 社区通用启发式规则（如 Neo23x0 gen_*）面向 SOC 威胁狩猎，单条命中默认归为 Suspicious（待复核），
+        // 仅在二阶段 Defender/AMSI 或云端多引擎共识确认后才升级为红色 Threat，避免终端大量误报。
+        let (disposition, confidence) = if is_builtin {
+            (FindingDisposition::Threat, 92)
+        } else {
+            (FindingDisposition::Suspicious, 65)
+        };
+
         findings.push(ThreatFinding {
             id: Uuid::new_v4().to_string(),
             file_path: file_path.clone(),
@@ -300,13 +318,17 @@ pub fn scan_bytes_with_yara(
             file_size,
             sha256: sha256.to_string(),
             severity,
-            disposition: FindingDisposition::Threat,
-            confidence: 92,
+            disposition,
+            confidence,
             trust_tier,
             category,
             rule_id,
             rule_name: title,
-            engine: "yara_x".to_string(),
+            engine: if is_builtin {
+                "yara_x".to_string()
+            } else {
+                "yara_community".to_string()
+            },
             summary,
             evidence,
             line_number: None,

@@ -31,11 +31,21 @@ use crate::core::scanner::{
     scan_cleanup_categories_for_drive_with_progress, scan_space_map as core_scan_space_map,
     CleanAction, CleanupCategory, SpaceScanResult,
 };
+use crate::core::security::checkpoint::{clear_checkpoint, load_checkpoint_summary};
 use crate::core::security::defender::verify_with_defender;
-use crate::core::security::intel::{query_cloud_intel, CloudIntelResult};
+use crate::core::security::intel::{
+    get_intel_config_status as core_get_intel_config_status, query_cloud_intel,
+    save_intel_config as core_save_intel_config, CloudIntelResult,
+};
+use crate::core::security::llm_reviewer::{
+    get_llm_config_status as core_get_llm_config_status,
+    review_finding_with_llm as core_review_finding_with_llm,
+    save_llm_config as core_save_llm_config,
+};
 use crate::core::security::models::{
-    DefenderCheckResult, QuarantineRecord, ScanMode, SecurityEngineInfo, SecurityScanReport,
-    ThreatSeverity, WhitelistEntry,
+    DefenderCheckResult, IntelConfigStatus, LlmConfigStatus, LlmReviewResult, QuarantineRecord,
+    ScanMode, SecurityCheckpointSummary, SecurityEngineInfo, SecurityScanReport, ThreatSeverity,
+    WhitelistEntry,
 };
 use crate::core::security::quarantine::{
     delete_quarantined_file, list_quarantine, quarantine_file, restore_quarantined_file,
@@ -48,7 +58,9 @@ use crate::core::security::whitelist::{
     add_whitelist_entry, list_whitelist, remove_whitelist_entry,
 };
 use crate::core::security::yara_engine::{custom_rules_dir, reload_rules_bundle};
-use crate::core::security::{get_engine_info, run_security_scan};
+use crate::core::security::{
+    get_engine_info, resume_security_scan as core_resume_security_scan, run_security_scan,
+};
 
 #[derive(Default)]
 pub struct AppState {
@@ -415,6 +427,41 @@ pub fn cancel_security_scan(state: State<'_, AppState>) {
 }
 
 #[tauri::command]
+pub async fn resume_security_scan(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> RoomResult<SecurityScanReport> {
+    let cancel = Arc::new(AtomicBool::new(false));
+    {
+        let mut guard = lock_unpoisoned(&state.security_scan_cancel);
+        if let Some(prev) = guard.replace(cancel.clone()) {
+            prev.store(true, Ordering::Relaxed);
+        }
+    }
+
+    let app_clone = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        core_resume_security_scan(cancel, |progress| {
+            let _ = app_clone.emit("security-scan-progress", progress);
+        })
+    })
+    .await
+    .map_err(|e| RoomError::VerificationFailed(e.to_string()))?;
+
+    res
+}
+
+#[tauri::command]
+pub fn get_security_scan_checkpoint() -> Option<SecurityCheckpointSummary> {
+    load_checkpoint_summary()
+}
+
+#[tauri::command]
+pub fn clear_security_scan_checkpoint() {
+    clear_checkpoint();
+}
+
+#[tauri::command]
 pub fn list_quarantine_records() -> Vec<QuarantineRecord> {
     list_quarantine()
 }
@@ -501,4 +548,54 @@ pub async fn query_cloud_threat_intel(
     tauri::async_runtime::spawn_blocking(move || query_cloud_intel(&sha256, evidence.as_deref()))
         .await
         .map_err(|e| RoomError::VerificationFailed(e.to_string()))?
+}
+
+#[tauri::command]
+pub fn get_intel_config_status() -> IntelConfigStatus {
+    core_get_intel_config_status()
+}
+
+#[tauri::command]
+pub fn save_intel_config(
+    virustotal_api_key: Option<String>,
+    hybrid_analysis_api_key: Option<String>,
+) -> RoomResult<IntelConfigStatus> {
+    core_save_intel_config(virustotal_api_key, hybrid_analysis_api_key)
+}
+
+#[tauri::command]
+pub fn get_llm_config_status() -> LlmConfigStatus {
+    core_get_llm_config_status()
+}
+
+#[tauri::command]
+pub fn save_llm_config(
+    endpoint: String,
+    model: String,
+    api_key: Option<String>,
+) -> RoomResult<LlmConfigStatus> {
+    core_save_llm_config(endpoint, model, api_key)
+}
+
+#[tauri::command]
+pub async fn review_finding_with_llm(
+    file_path: String,
+    rule_id: String,
+    rule_name: String,
+    evidence: String,
+    line_number: Option<usize>,
+    locale: Option<String>,
+) -> RoomResult<LlmReviewResult> {
+    tauri::async_runtime::spawn_blocking(move || {
+        core_review_finding_with_llm(
+            &file_path,
+            &rule_id,
+            &rule_name,
+            &evidence,
+            line_number,
+            locale.as_deref(),
+        )
+    })
+    .await
+    .map_err(|e| RoomError::VerificationFailed(e.to_string()))?
 }

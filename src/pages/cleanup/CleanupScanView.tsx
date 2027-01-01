@@ -102,7 +102,11 @@ export function CleanupScanView({
         open={cleaning}
         targetBytes={cleaningSnapshot.bytes || selectedBytes}
         itemCount={cleaningSnapshot.count}
-        scopeLabel={selectedDriveLetter ? `${selectedDriveLetter} 盘垃圾` : '系统垃圾'}
+        scopeLabel={
+          selectedDriveLetter
+            ? t('cleanupOverlay.driveJunk', { letter: selectedDriveLetter })
+            : t('cleanupOverlay.systemJunk')
+        }
       />
 
       <div className="flex items-center justify-between gap-3">
